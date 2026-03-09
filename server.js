@@ -5,7 +5,7 @@ const fs = require('fs');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const API_TARGET = process.env.API_TARGET || 'https://sd.kreative-kompas.com';
+const API_TARGET = process.env.API_TARGET || 'https://your-sdnext-instance.com';
 const DISABLE_AUTH = process.env.DISABLE_AUTH === 'true';
 
 console.log(`🚀 Proxying API requests to: ${API_TARGET}`);

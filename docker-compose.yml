@@ -7,7 +7,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - API_TARGET=https://sd.kreative-kompas.com
+      - API_TARGET=https://your-sdnext-instance.com
       - LOGIN_ENABLED=true
       # - NODE_TLS_REJECT_UNAUTHORIZED=0
     restart: unless-stopped

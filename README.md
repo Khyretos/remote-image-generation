@@ -55,7 +55,7 @@ It uses a built‑in Node.js proxy to avoid CORS issues – you only need to poi
     npm install
     ```
 
-3. Set the environment variable (optional – defaults to `<https://sd.kreative-kompas.com>`):
+3. Set the environment variable (optional – defaults to `<https://your-sdnext-instance.com>`):
 
     ```bash
     export API_TARGET=<https://your-sdnext-instance.com>
@@ -75,7 +75,7 @@ All configuration is done via environment variables (can be set in `docker-compo
 
 |Variable| Description| Default|
 | -|-|-|
-|`API_TARGET`| Your SD.Next backend URL (e.g., `<https://sd.your-domain.com>`).| `<https://sd.kreative-kompas.com>`|
+|`API_TARGET`| Your SD.Next backend URL (e.g., `<https://sd.your-domain.com>`).| `<https://your-sdnext-instance.com>`|
 |`DISABLE_AUTH`| Set to `true` to bypass the login page (useful for testing or if you handle authentication at the proxy level).| `false`|
 |`PORT`| The port the frontend server listens on.| `3000`|
 |`NODE_TLS_REJECT_UNAUTHORIZED`| Set to `0` if your backend uses a self‑signed certificate (not recommended for production).| (unset)|
