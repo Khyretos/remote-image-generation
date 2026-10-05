@@ -18,7 +18,17 @@
     </header>
 
     <main class="container">
-        <section class="panel form-panel">
+        <section class="panel studio-form">
+        <!-- Tabs Navigation -->
+        <nav class="tabs-nav" role="tablist" aria-label="Generation Types">
+            <button type="button" class="tab-btn active" data-tab="image" role="tab" aria-selected="true" aria-controls="panel-image">Image</button>
+            <button type="button" class="tab-btn" data-tab="video" role="tab" aria-selected="false" aria-controls="panel-video">Video</button>
+            <button type="button" class="tab-btn" data-tab="music" role="tab" aria-selected="false" aria-controls="panel-music">Music</button>
+            <button type="button" class="tab-btn" data-tab="sfx" role="tab" aria-selected="false" aria-controls="panel-sfx">Sound Effects</button>
+        </nav>
+
+        <!-- Image Tab Panel -->
+        <section id="panel-image" class="form-panel tab-panel active" role="tabpanel" aria-labelledby="tab-image">
             <form id="generate-form" novalidate>
                 <!-- Preset Selection -->
                 <div class="preset-group">
@@ -75,7 +85,6 @@
                     <select id="rating-select">
                         <option value="general">General</option>
                         <option value="sensitive">Sensitive</option>
-                        <!-- Adult options injected via JS -->
                     </select>
                 </div>
 
@@ -96,8 +105,138 @@
             </form>
         </section>
 
+        <!-- Video Tab Panel -->
+        <section id="panel-video" class="form-panel tab-panel" role="tabpanel" aria-labelledby="tab-video">
+            <form id="generate-form-video" novalidate>
+                <!-- Video Prompt -->
+                <div class="input-group">
+                    <label for="video-prompt">Motion Description</label>
+                    <textarea id="video-prompt" rows="3" placeholder="Describe the motion: who moves, how, camera, lighting..."></textarea>
+                </div>
+
+                <!-- Duration & Size -->
+                <div class="input-group-row">
+                    <div class="input-group">
+                        <label for="video-seconds">Duration (sec)</label>
+                        <input type="range" id="video-seconds" min="1" max="5" step="1" value="3">
+                        <span id="video-seconds-val">3</span>s
+                    </div>
+                    <div class="input-group">
+                        <label for="video-size">Resolution</label>
+                        <select id="video-size">
+                            <option value="1280x704">Landscape 720p</option>
+                            <option value="832x480">Landscape fast</option>
+                            <option value="704x1280">Portrait</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Seed -->
+                <div class="input-group">
+                    <label for="video-seed">Seed (optional)</label>
+                    <input type="number" id="video-seed" placeholder="Random if empty">
+                </div>
+
+                <!-- Start Image Box -->
+                <div class="input-group">
+                    <label for="start-image-prompt-id">Animate Existing Image</label>
+                    <div id="start-image-box" class="start-image-box">
+                        <span id="start-image-placeholder" class="placeholder-text">None (text to video). Use 'Animate' on one of your images.</span>
+                        <div id="start-image-preview" class="start-image-preview" style="display:none;">
+                            <img id="start-image-thumb" src="" alt="Source image">
+                            <button type="button" id="remove-start-image" class="icon-btn" aria-label="Remove source image">✕</button>
+                        </div>
+                    </div>
+                    <input type="hidden" id="start-image-prompt-id">
+                    <input type="hidden" id="start-image-filename">
+                </div>
+
+                <!-- Generate Button -->
+                <div class="action-area">
+                    <button type="submit" id="generate-btn-video" class="primary-btn">Generate Video</button>
+                    <div id="error-msg-video" role="alert" class="error-text"></div>
+                </div>
+            </form>
+        </section>
+
+        <!-- Music Tab Panel -->
+        <section id="panel-music" class="form-panel tab-panel" role="tabpanel" aria-labelledby="tab-music">
+            <form id="generate-form-music" novalidate>
+                <!-- Style Tags -->
+                <div class="input-group">
+                    <label for="music-style">Style Tags (comma-separated)</label>
+                    <input type="text" id="music-style" placeholder="chiptune, upbeat, 8-bit, boss battle">
+                </div>
+
+                <!-- Lyrics -->
+                <div class="input-group">
+                    <label for="music-lyrics">Lyrics (optional)</label>
+                    <textarea id="music-lyrics" rows="3" placeholder="[Instrumental]">[Instrumental]</textarea>
+                </div>
+
+                <!-- Duration & Seed -->
+                <div class="input-group-row">
+                    <div class="input-group">
+                        <label for="music-seconds">Duration (sec)</label>
+                        <input type="range" id="music-seconds" min="10" max="240" step="5" value="30">
+                        <span id="music-seconds-val">30</span>s
+                    </div>
+                    <div class="input-group">
+                        <label for="music-seed">Seed (optional)</label>
+                        <input type="number" id="music-seed" placeholder="Random if empty">
+                    </div>
+                </div>
+
+                <!-- Generate Button -->
+                <div class="action-area">
+                    <button type="submit" id="generate-btn-music" class="primary-btn">Generate Music</button>
+                    <div id="error-msg-music" role="alert" class="error-text"></div>
+                </div>
+            </form>
+        </section>
+
+        <!-- SFX Tab Panel -->
+        <section id="panel-sfx" class="form-panel tab-panel" role="tabpanel" aria-labelledby="tab-sfx">
+            <form id="generate-form-sfx" novalidate>
+                <!-- Description -->
+                <div class="input-group">
+                    <label for="sfx-desc">Description</label>
+                    <textarea id="sfx-desc" rows="3" placeholder="A short retro 8-bit jump sound"></textarea>
+                </div>
+
+                <!-- Duration & Seed -->
+                <div class="input-group-row">
+                    <div class="input-group">
+                        <label for="sfx-seconds">Duration (sec)</label>
+                        <input type="range" id="sfx-seconds" min="1" max="30" step="1" value="4">
+                        <span id="sfx-seconds-val">4</span>s
+                    </div>
+                    <div class="input-group">
+                        <label for="sfx-seed">Seed (optional)</label>
+                        <input type="number" id="sfx-seed" placeholder="Random if empty">
+                    </div>
+                </div>
+
+                <!-- Generate Button -->
+                <div class="action-area">
+                    <button type="submit" id="generate-btn-sfx" class="primary-btn">Generate Sound Effect</button>
+                    <div id="error-msg-sfx" role="alert" class="error-text"></div>
+                </div>
+            </form>
+        </section>
+
+        <!-- Job List Section -->
+        </section>
+
         <section class="panel job-panel">
-            <h2>Your Images</h2>
+            <div class="filter-chips">
+                <button type="button" class="chip active" data-filter="all" aria-pressed="true">All</button>
+                <button type="button" class="chip" data-filter="image" aria-pressed="false">Images</button>
+                <button type="button" class="chip" data-filter="video" aria-pressed="false">Video</button>
+                <button type="button" class="chip" data-filter="audio" aria-pressed="false">Audio</button>
+            </div>
+            
+            <h2>Your Creations</h2>
             <div id="jobs-list" class="jobs-list">
                 <!-- Job cards injected here -->
             </div>

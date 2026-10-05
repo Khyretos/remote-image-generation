@@ -14,6 +14,9 @@ services:
       - ADULT_USERS=${ADULT_USERS}                # e-mails allowed to use the questionable/explicit ratings
       - MAX_UPLOAD_MB=12
       - TZ=Europe/Amsterdam
+    volumes:
+      - ./data:/data                              # jobs.json (the library survives restarts)
+      - /media/Generated:/generated:ro            # finished files after the GPU PC's mover
     mem_limit: 512m
     networks:
       - outside

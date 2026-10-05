@@ -2,6 +2,8 @@ const express = require('express');
 const multer = require('multer');
 const { build, mergeTags, PRESETS } = require('./lib/graphs');
 const { Comfy } = require('./lib/comfy');
+const { buildVideo } = require('./lib/video');
+const { Gpu } = require('./lib/gpu');
 const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
@@ -55,6 +57,10 @@ function isValidRating(rating, email) {
 // --- Globals ---
 const app = express();
 const comfy = new Comfy(COMFY_URL);
+// Music and SFX run on the same card as ComfyUI (the GPU PC): Gpu runs one service at a time
+const MUSIC_URL = process.env.MUSIC_URL || 'http://gpu-pc:8190';
+const SFX_URL = process.env.SFX_URL || 'http://gpu-pc:8191';
+const gpu = new Gpu({ comfyUrl: COMFY_URL, musicUrl: MUSIC_URL, sfxUrl: SFX_URL });
 const jobs = new Map(); // promptId -> job object
 let jobCount = 0;
 
@@ -105,7 +111,7 @@ async function finishFromHistory(job, entry) {
   const st = entry.status || {};
   if (st.status_str === 'success') {
     job.images = Object.values(entry.outputs || {})
-      .flatMap(o => o.images || [])
+      .flatMap(o => [...(o.images || []), ...(o.videos || []), ...(o.gifs || [])])
       .filter(i => i.type === 'output')
       .map(i => ({ filename: i.filename, subfolder: i.subfolder }));
     job.status = 'done';
@@ -174,7 +180,34 @@ setInterval(async () => {
 }, 5000);
 
 // Helper to notify all SSE clients for a specific user's job
+// Jobs survive restarts: saved to DATA_DIR/jobs.json a second after the last change
+const DATA_DIR = process.env.DATA_DIR || '/data';
+const JOBS_FILE = path.join(DATA_DIR, 'jobs.json');
+let saveTimer = null;
+function saveJobs() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const list = [...jobs.values()].map(({ lastPreviewTime, ...j }) => j);
+      await fs.writeFile(JOBS_FILE + '.tmp', JSON.stringify(list));
+      await fs.rename(JOBS_FILE + '.tmp', JOBS_FILE);
+    } catch (e) { console.error('saving jobs failed:', e.message); }
+  }, 1000);
+}
+async function loadJobs() {
+  try {
+    for (const j of JSON.parse(await fs.readFile(JOBS_FILE, 'utf8'))) {
+      // Anything unfinished when the server stopped is lost on the GPU side
+      if (!j.finished) { j.status = 'error'; j.error = 'The studio restarted while this was waiting; please run it again.'; j.finished = true; }
+      j.position = 0;
+      jobs.set(j.promptId, j);
+    }
+    console.log(`loaded ${jobs.size} jobs`);
+  } catch (e) { if (e.code !== 'ENOENT') console.error('loading jobs failed:', e.message); }
+}
+
 function notify(job) {
+  saveJobs();
   const clients = sseClients.get(job.user);
   if (clients) {
     clients.forEach(res => {
@@ -232,7 +265,7 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
     if (!prompt || prompt.length > 2000) {
       return res.status(400).json({ error: 'Prompt is required and must be under 2000 characters.' });
     }
-    if (!preset || !PRESETS[preset]) {
+    if (!preset || !(PRESETS[preset] || preset === 'video')) {
       return res.status(400).json({ error: 'Invalid preset.' });
     }
     if (!isValidRating(rating, req.userEmail)) {
@@ -324,15 +357,31 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
     if (finalFaceWeight < 0) finalFaceWeight = 0;
     if (finalFaceWeight > 1.2) finalFaceWeight = 1.2;
 
-    const graph = build({
-      preset,
-      prompt,
-      seed: finalSeed,
-      rating,
-      face: faceFilename || null,
-      faceWeight: finalFaceWeight,
-      faceTags: faceTags
-    });
+    let graph;
+    if (preset === 'video') {
+      // Video: Wan 2.2. An optional start image is one of this user's finished images.
+      let start = null;
+      if (req.body.startJob && req.body.startFile) {
+        const src = jobs.get(req.body.startJob);
+        const img = src && src.user === req.userId && src.images.find(i => i.filename === req.body.startFile);
+        if (!img) return res.status(404).json({ error: 'start image not found' });
+        const r = await fetch(`${COMFY_URL}/view?filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder || '')}&type=output`, { signal: AbortSignal.timeout(60000) });
+        if (!r.ok) throw new Error(`could not read the start image (${r.status})`);
+        start = await comfy.upload(Buffer.from(await r.arrayBuffer()), `${crypto.randomBytes(8).toString('hex')}.png`, `starts/${req.userId}`);
+      }
+      const [w, h] = String(req.body.size || '1280x704').split('x').map(n => parseInt(n, 10));
+      graph = buildVideo({ prompt, seed: finalSeed, seconds: parseFloat(req.body.seconds) || 3, width: w, height: h, start });
+    } else {
+      graph = build({
+        preset,
+        prompt,
+        seed: finalSeed,
+        rating,
+        face: faceFilename || null,
+        faceWeight: finalFaceWeight,
+        faceTags: faceTags
+      });
+    }
 
     // Set filename prefix
     // Timestamp: YYYYMMDD-HHMMSS in local time (pad every part)
@@ -347,14 +396,15 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
     
     graph["20"].inputs.filename_prefix = `${req.userId}/${preset}/${dateStr}-${preset}`;
 
-    // Queue Job
-    await freeOllama();
-    const promptId = await comfy.queue(graph);
-    
+    // Our own prompt id, so the job is visible at once even while the GPU is busy with audio
+    const promptId = crypto.randomUUID();
     const newJob = {
+      promptId,
+      kind: preset === 'video' ? 'video' : 'image',
       user: req.userId,
       preset,
       prompt, // Store full prompt
+      seed: finalSeed,
       created: Date.now(),
       status: 'queued',
       progress: 0,
@@ -362,15 +412,20 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
       faceTags: faceTags,
       lastPreviewTime: 0
     };
-
     jobs.set(promptId, newJob);
     jobCount++;
+    enqueue(newJob);
+    gpu.comfyTurn(async () => {
+      dequeue(newJob);
+      notify(newJob);
+      await freeOllama();
+      await comfy.queue(graph, promptId);
+    }).catch(e => {
+      dequeue(newJob);
+      if (!newJob.finished) { newJob.status = 'error'; newJob.error = e.message; newJob.finished = true; notify(newJob); }
+    });
 
-    // Trim jobs Map to 500 entries (delete the oldest)
-    if (jobs.size > 500) {
-      const firstKey = jobs.keys().next().value;
-      jobs.delete(firstKey);
-    }
+    trimJobs();
 
     // Logging
     console.log(`[${new Date().toISOString()}] Generate: user=${req.userId}, preset=${preset}, rating=${rating}, promptId=${promptId}`);
@@ -382,6 +437,100 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// 3b. POST /api/audio: music (HeartMuLa) or a sound effect (MOSS) on the GPU PC
+app.post('/api/audio', async (req, res) => {
+  try {
+    const { kind, prompt = '', lyrics = '[Instrumental]' } = req.body || {};
+    if (!['music', 'sfx'].includes(kind)) return res.status(400).json({ error: 'kind must be music or sfx' });
+    if (!prompt.trim() || prompt.length > 1000) return res.status(400).json({ error: 'A description (up to 1000 characters) is required.' });
+    if (String(lyrics).length > 3000) return res.status(400).json({ error: 'Lyrics can be at most 3000 characters.' });
+    let seed = parseInt(req.body.seed, 10);
+    if (Number.isNaN(seed) || seed < 0) seed = crypto.randomInt(0, 2 ** 31);
+    const max = kind === 'music' ? 240 : 30;
+    let seconds = parseInt(req.body.seconds, 10);
+    if (Number.isNaN(seconds)) seconds = kind === 'music' ? 30 : 4;
+    seconds = Math.min(max, Math.max(kind === 'music' ? 5 : 1, seconds));
+
+    const id = crypto.randomUUID();
+    const job = { promptId: id, kind, user: req.userId, preset: kind, prompt, lyrics: kind === 'music' ? lyrics : undefined,
+      seed, seconds, created: Date.now(), status: 'queued', progress: 0, images: [], files: [] };
+    jobs.set(id, job);
+    trimJobs();
+    console.log(`[${new Date().toISOString()}] Audio: user=${req.userId}, kind=${kind}, seconds=${seconds}, id=${id}`);
+    res.json({ promptId: id });
+
+    // Runs after the answer; the browser follows it through /api/events
+    const onStart = () => { dequeue(job); job.status = 'running'; notify(job); };
+    enqueue(job);
+    try {
+      await freeOllama();
+      const r = kind === 'music'
+        ? await gpu.music({ tags: prompt, lyrics, seconds, seed }, onStart)
+        : await gpu.sfx({ prompt, seconds, seed }, onStart);
+      job.files = [{ name: r.file, mime: 'audio/ogg' }, { name: r.wav, mime: 'audio/wav' }];
+      job.elapsed = r.elapsed_s;
+      job.status = 'done';
+      job.progress = 1;
+    } catch (e) {
+      dequeue(job);
+      job.status = 'error';
+      job.error = e.message;
+    }
+    job.finished = true;
+    notify(job);
+  } catch (err) {
+    if (!res.headersSent) res.status(500).json({ error: err.message });
+  }
+});
+
+// 3c. GET /api/audio-file?id=&name=: one of this user's audio files, streamed from the GPU PC
+app.get('/api/audio-file', async (req, res) => {
+  try {
+    const job = jobs.get(req.query.id);
+    if (!job || job.user !== req.userId) return res.status(404).json({ error: 'not found' });
+    const f = (job.files || []).find(x => x.name === req.query.name);
+    if (!f) return res.status(404).json({ error: 'not found' });
+    let r;
+    try { r = await gpu.fetchFile(job.kind, f.name); } catch { return sendGenerated(res, `audio/${f.name}`, req.query.download); }
+    res.setHeader('Content-Type', r.headers.get('content-type') || f.mime);
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    if (req.query.download) res.setHeader('Content-Disposition', `attachment; filename="${f.name}"`);
+    stream.Readable.fromWeb(r.body).pipe(res);
+  } catch (err) {
+    if (!res.headersSent) res.status(500).json({ error: err.message });
+  }
+});
+
+// Visible queue: jobs waiting for the GPU PC's GPU, in order. Each waiting job carries its
+// position (1 = next) so the page can show "2nd in line".
+const waiting = [];
+function enqueue(job) {
+  waiting.push(job);
+  job.position = waiting.length;
+  notify(job);
+}
+function dequeue(job) {
+  const i = waiting.indexOf(job);
+  if (i >= 0) waiting.splice(i, 1);
+  job.position = 0;
+  waiting.forEach((j, n) => { if (j.position !== n + 1) { j.position = n + 1; notify(j); } });
+}
+
+// the GPU PC's mover takes finished files out of the generators' output folders within about
+// 2 minutes and puts them in the server's /media/Generated, mounted here read-only.
+const GENERATED = process.env.GENERATED_DIR || '/generated';
+async function sendGenerated(res, rel, download) {
+  const full = path.resolve(GENERATED, rel);
+  if (!full.startsWith(path.resolve(GENERATED) + path.sep)) return res.status(400).json({ error: 'bad path' });
+  try { await fs.access(full); } catch { return res.status(404).json({ error: 'file not found yet; try again in a minute' }); }
+  res.setHeader('Cache-Control', 'private, max-age=86400');
+  return download ? res.download(full) : res.sendFile(full);
+}
+
+function trimJobs() {
+  while (jobs.size > 500) jobs.delete(jobs.keys().next().value);
+}
 
 // 4. GET /api/jobs
 app.get('/api/jobs', async (req, res) => {
@@ -520,7 +669,9 @@ app.get('/api/image', async (req, res) => {
     
     if (!response.ok) {
       clearTimeout(timeoutId);
-      return res.status(500).json({ error: 'Failed to fetch image from ComfyUI' });
+      // Already moved to /media/Generated by the GPU PC's mover
+      const sub = req.query.subfolder ? `${req.query.subfolder}/` : '';
+      return sendGenerated(res, `images/${sub}${filename}`, req.query.download);
     }
 
     clearTimeout(timeoutId);
@@ -548,5 +699,6 @@ app.get('*', (req, res) => {
 app.listen(PORT, () => {
   // Ensure connection is established
   comfy.connect();
+  loadJobs();
   console.log(`Kreative Studio server running on port ${PORT}`);
 });

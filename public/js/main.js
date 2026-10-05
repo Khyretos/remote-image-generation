@@ -1,9 +1,4 @@
 // public/js/main.js
-// Since the prompt forbids CDNs, we assume a local implementation or native fetch usage for SSE if available.
-// For strict vanilla JS without external libs, we will implement a basic SSE listener using native fetch/streams if supported, 
-// or fallback to polling if strictly necessary. However, standard modern browsers support EventSource natively.
-// We will use native EventSource.
-
 const API_BASE = '/api';
 
 // State
@@ -13,6 +8,7 @@ let currentPreset = 'oc';
 let uploadedFile = null;
 let eventSource = null;
 let reconnectingTimer = null;
+let activeTab = 'image'; // 'image', 'video', 'music', 'sfx'
 
 // DOM Elements
 const userEmailEl = document.getElementById('user-email');
@@ -33,7 +29,18 @@ const errorMsg = document.getElementById('error-msg');
 const jobsList = document.getElementById('jobs-list');
 const reconnectingNotice = document.querySelector('.reconnecting');
 
-// Initialization
+// Tab Elements
+const tabBtns = document.querySelectorAll('.tab-btn');
+const tabPanels = document.querySelectorAll('.tab-panel');
+const startImageBox = document.getElementById('start-image-box');
+const startImagePlaceholder = document.getElementById('start-image-placeholder');
+const startImagePreview = document.getElementById('start-image-preview');
+const startImageThumb = document.getElementById('start-image-thumb');
+const removeStartImageButton = document.getElementById('remove-start-image');
+const startImagePromptIdInput = document.getElementById('start-image-prompt-id');
+const startImageFilenameInput = document.getElementById('start-image-filename');
+
+// Initialize
 document.addEventListener('DOMContentLoaded', async () => {
     await loadUser();
     await loadPresets();
@@ -44,6 +51,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupPresetListeners();
     setupFileUpload();
     setupFormSubmit();
+    setupTabListeners();
+    setupFilterListeners();
 });
 
 async function loadUser() {
@@ -61,8 +70,6 @@ async function loadUser() {
 }
 
 async function loadPresets() {
-    // Hardcoded based on prompt description to ensure layout works immediately
-    // In a real app, this would fetch /api/presets
     const presets = [
         { id: 'oc', label: 'OC', hint: 'Front, side and back views of your hero' },
         { id: 'portrait', label: 'Portrait', hint: 'Upper-body character for visual novels' },
@@ -93,7 +100,6 @@ function setupFileUpload() {
     fileUpload.addEventListener('change', handleFileSelect);
     removePhotoBtn.addEventListener('click', removePhoto);
     
-    // Drag and drop
     const dropZone = document.querySelector('.drop-zone');
     dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.style.borderColor = 'var(--orange)'; });
     dropZone.addEventListener('dragleave', (e) => { e.preventDefault(); dropZone.style.borderColor = ''; });
@@ -138,10 +144,10 @@ function updateRatingOptions() {
 }
 
 function setupFormSubmit() {
+    // Image Form
     generateBtn.addEventListener('click', async (e) => {
         e.preventDefault();
         
-        // Validation
         const prompt = promptInput.value.trim();
         if (!prompt) {
             showError("Please enter a prompt.");
@@ -172,7 +178,6 @@ function setupFormSubmit() {
                 throw new Error(err.error || 'Generation failed');
             }
             const result = await res.json();
-            // Success handled by SSE usually, but we can log or show toast
             console.log('Generation started:', result.promptId);
         } catch (err) {
             showError(err.message);
@@ -180,14 +185,246 @@ function setupFormSubmit() {
             generateBtn.disabled = false;
         }
     });
+
+    // Video Form
+    const videoSecondsRange = document.getElementById('video-seconds');
+    const videoSecondsVal = document.getElementById('video-seconds-val');
+    videoSecondsRange.addEventListener('input', (e) => {
+        videoSecondsVal.textContent = e.target.value;
+    });
+
+    document.getElementById('generate-btn-video').addEventListener('click', async (e) => {
+        e.preventDefault();
+        
+        const prompt = document.getElementById('video-prompt').value.trim();
+        if (!prompt) {
+            showError("Please describe the motion.");
+            return;
+        }
+
+        const seconds = parseInt(document.getElementById('video-seconds').value);
+        const size = document.getElementById('video-size').value;
+        const seed = document.getElementById('video-seed').value;
+        const promptId = startImagePromptIdInput.value;
+        const filename = startImageFilenameInput.value;
+
+        if (promptId && !filename) {
+            showError("Selected image not found.");
+            return;
+        }
+
+        const btn = document.getElementById('generate-btn-video');
+        btn.disabled = true;
+        const errorDiv = document.getElementById('error-msg-video');
+        errorDiv.textContent = "";
+
+        const formData = new FormData();
+        formData.append('kind', 'video');
+        formData.append('prompt', prompt);
+        formData.append('seconds', seconds);
+        formData.append('size', size);
+        if (seed) formData.append('seed', seed);
+        if (promptId && filename) {
+            formData.append('startJob', promptId);
+            formData.append('startFile', filename);
+        }
+
+        try {
+            const res = await fetch(`${API_BASE}/generate`, { method: 'POST', body: formData });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error || 'Generation failed');
+            }
+            const result = await res.json();
+            console.log('Video generation started:', result.promptId);
+        } catch (err) {
+            showError(err.message);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    // Music Form
+    const musicSecondsRange = document.getElementById('music-seconds');
+    const musicSecondsVal = document.getElementById('music-seconds-val');
+    musicSecondsRange.addEventListener('input', (e) => {
+        musicSecondsVal.textContent = e.target.value;
+    });
+
+    document.getElementById('generate-btn-music').addEventListener('click', async (e) => {
+        e.preventDefault();
+        
+        const style = document.getElementById('music-style').value.trim();
+        if (!style) {
+            showError("Please enter style tags.");
+            return;
+        }
+
+        const seconds = parseInt(document.getElementById('music-seconds').value);
+        const seed = document.getElementById('music-seed').value;
+        const lyrics = document.getElementById('music-lyrics').value.trim();
+
+        const btn = document.getElementById('generate-btn-music');
+        btn.disabled = true;
+        const errorDiv = document.getElementById('error-msg-music');
+        errorDiv.textContent = "";
+
+        const payload = {
+            kind: 'music',
+            prompt: style,
+            seconds: seconds,
+            seed: seed ? parseInt(seed) : undefined
+        };
+
+        if (lyrics) payload.lyrics = lyrics;
+
+        try {
+            const res = await fetch(`${API_BASE}/audio`, { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error || 'Generation failed');
+            }
+            const result = await res.json();
+            console.log('Music generation started:', result.promptId);
+        } catch (err) {
+            showError(err.message);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    // SFX Form
+    const sfxSecondsRange = document.getElementById('sfx-seconds');
+    const sfxSecondsVal = document.getElementById('sfx-seconds-val');
+    sfxSecondsRange.addEventListener('input', (e) => {
+        sfxSecondsVal.textContent = e.target.value;
+    });
+
+    document.getElementById('generate-btn-sfx').addEventListener('click', async (e) => {
+        e.preventDefault();
+        
+        const desc = document.getElementById('sfx-desc').value.trim();
+        if (!desc) {
+            showError("Please enter a description.");
+            return;
+        }
+
+        const seconds = parseInt(document.getElementById('sfx-seconds').value);
+        const seed = document.getElementById('sfx-seed').value;
+
+        const btn = document.getElementById('generate-btn-sfx');
+        btn.disabled = true;
+        const errorDiv = document.getElementById('error-msg-sfx');
+        errorDiv.textContent = "";
+
+        const payload = {
+            kind: 'sfx',
+            prompt: desc,
+            seconds: seconds,
+            seed: seed ? parseInt(seed) : undefined
+        };
+
+        try {
+            const res = await fetch(`${API_BASE}/audio`, { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error || 'Generation failed');
+            }
+            const result = await res.json();
+            console.log('SFX generation started:', result.promptId);
+        } catch (err) {
+            showError(err.message);
+        } finally {
+            btn.disabled = false;
+        }
+    });
 }
 
 function showError(msg) {
-    errorMsg.textContent = msg;
+    const container = activeTab === 'image' ? errorMsg : 
+                       activeTab === 'video' ? document.getElementById('error-msg-video') :
+                       activeTab === 'music' ? document.getElementById('error-msg-music') :
+                       document.getElementById('error-msg-sfx');
+    container.textContent = msg;
 }
 
-// SSE: the server sends named "job" and "preview" events. EventSource reconnects by itself.
-// (Fixed by Claude: the draft listened on onmessage, which never sees named events.)
+// Tab Switching
+function setupTabListeners() {
+    tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const tabId = btn.dataset.tab;
+            switchTab(tabId);
+        });
+    });
+}
+
+function switchTab(tabId) {
+    activeTab = tabId;
+    
+    // Update Buttons
+    tabBtns.forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tabId);
+        b.setAttribute('aria-selected', b.dataset.tab === tabId);
+    });
+    
+    // Update Panels
+    tabPanels.forEach(panel => {
+        panel.classList.toggle('active', panel.id === `panel-${tabId}`);
+    });
+
+    // Scroll to form
+    const form = document.getElementById(`generate-form-${tabId}`);
+    if (form) {
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
+// Start Image Logic
+removeStartImageButton.addEventListener('click', () => {
+    startImagePromptIdInput.value = '';
+    startImageFilenameInput.value = '';
+    startImagePreview.style.display = 'none';
+    startImagePlaceholder.style.display = 'block';
+});
+
+// Filter Logic
+function setupFilterListeners() {
+    const chips = document.querySelectorAll('.chip');
+    chips.forEach(chip => {
+        chip.addEventListener('click', () => {
+            chips.forEach(c => {
+                c.classList.toggle('active', c.dataset.filter === chip.dataset.filter);
+                c.setAttribute('aria-pressed', c.dataset.filter === chip.dataset.filter);
+            });
+            filterJobs(chip.dataset.filter);
+        });
+    });
+}
+
+function filterJobs(filter) {
+    const cards = document.querySelectorAll('.job-card');
+    cards.forEach(card => {
+        const kind = card.dataset.kind;
+        let show = false;
+        
+        if (filter === 'all') show = true;
+        else if (filter === 'image' && kind === 'image') show = true;
+        else if (filter === 'video' && kind === 'video') show = true;
+        else if (filter === 'audio' && (kind === 'music' || kind === 'sfx')) show = true;
+        
+        card.style.display = show ? 'block' : 'none';
+    });
+}
+
+// SSE
 function setupEventSource() {
     eventSource = new EventSource(`${API_BASE}/events`);
     eventSource.onopen = () => reconnectingNotice && reconnectingNotice.classList.remove('visible');
@@ -199,7 +436,7 @@ function setupEventSource() {
     });
 }
 
-// Oldest first, because renderJobCard prepends: the newest ends up on top
+// Job Rendering
 function renderJobs(jobs) {
     jobsList.textContent = '';
     [...jobs].reverse().forEach(renderJobCard);
@@ -217,14 +454,11 @@ async function loadJobs() {
 }
 
 function updateJob(job) {
-    // Find existing card
     let card = document.querySelector(`[data-prompt-id="${job.promptId}"]`);
     
     if (card) {
-        // Update status, progress, images, etc.
         updateCardContent(card, job);
     } else {
-        // Create new card
         renderJobCard(job);
     }
 }
@@ -233,14 +467,11 @@ function renderJobCard(job) {
     const card = document.createElement('div');
     card.className = 'job-card';
     card.dataset.promptId = job.promptId;
+    card.dataset.kind = job.kind;
     
-    // Status Class
     const statusClass = `status-${job.status}`;
+    const kindLabel = getKindLabel(job.kind);
     
-    // Face Tags
-    const faceTagsHtml = job.faceTags ? `<span class="job-face-tags">From your photo: ${escapeHtml(Array.isArray(job.faceTags) ? job.faceTags.join(', ') : job.faceTags)}</span>` : '';
-    
-    // Images HTML
     let imagesHtml = '';
     if (job.images && job.images.length > 0) {
         imagesHtml = job.images.map(img => `
@@ -258,37 +489,59 @@ function renderJobCard(job) {
         `;
     }
 
-    // Progress Bar
-    let progressHtml = '';
-    if (job.status === 'running') {
-        progressHtml = `
-            <div class="progress-bar-bg">
-                <div class="progress-bar-fill" style="width: ${job.progress * 100}%"></div>
-            </div>
-        `;
-    }
-
-    // Actions
     let actionsHtml = '';
     if (job.status === 'running') {
         actionsHtml = `<button class="secondary-btn" onclick="cancelJob('${job.promptId}')">Cancel</button>`;
     } else if (job.status === 'done') {
-        actionsHtml = `<a href="/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(job.images[0].filename)}&subfolder=${encodeURIComponent(job.images[0].subfolder)}" download class="secondary-btn">Download</a>`;
+        if (job.kind === 'image') {
+            actionsHtml = `<a href="/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(job.images[0].filename)}&subfolder=${encodeURIComponent(job.images[0].subfolder)}" download class="secondary-btn">Download</a>`;
+        } else if (job.kind === 'video') {
+            actionsHtml = `
+                <div class="download-links">
+                    <a href="/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(job.images[0].filename)}&subfolder=${encodeURIComponent(job.images[0].subfolder)}&download=1" class="secondary-btn">Download MP4</a>
+                </div>
+            `;
+        } else {
+            // Music/SFX
+            const audioSrc = `/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(job.files[0].name)}`;
+            actionsHtml = `
+                <div class="job-audio-player">
+                    <audio controls preload="none" src="${audioSrc}">
+                        Your browser does not support the audio element.
+                    </audio>
+                </div>
+                <div class="download-links">
+                    <a href="/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(job.files[0].name)}&download=1" class="secondary-btn">Download OGG</a>
+                    <a href="/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(job.files[1]?.name || job.files[0].name)}&download=1" class="secondary-btn">Download WAV</a>
+                </div>
+            `;
+        }
+    }
+
+    let animateBtnHtml = '';
+    if (job.status === 'done' && job.kind === 'image') {
+        animateBtnHtml = `<button type="button" class="animate-btn" onclick="animateImage('${job.promptId}', '${job.images[0].filename}')">Animate</button>`;
     }
 
     card.innerHTML = `
         <div class="job-header">
-            <span>${getPresetLabel(job.preset)}</span>
+            <span class="kind-badge ${job.kind}">${kindLabel}</span>
             <span>${getRelativeTime(job.created)}</span>
         </div>
         <div class="job-prompt">${escapeHtml(job.prompt.length > 120 ? job.prompt.slice(0, 120) + '…' : job.prompt)}</div>
-        ${faceTagsHtml}
-        <div class="job-images">${imagesHtml}</div>
-        <div class="job-actions">
+        <div class="status-line">
             <span class="job-status ${statusClass}">${escapeHtml(statusText(job))}</span>
-            ${actionsHtml}
+            ${job.position !== undefined && job.position !== 0 ? `<span>${formatPosition(job.position)}</span>` : ''}
         </div>
-        ${progressHtml}
+        <div class="job-images">${imagesHtml}</div>
+        <div class="job-actions">${actionsHtml}</div>
+        ${animateBtnHtml}
+        ${job.progress !== undefined ? `
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill" style="width: ${job.progress * 100}%"></div>
+            </div>
+        ` : ''}
+        <div class="seed-info">Seed ${job.seed}</div>
     `;
     
     jobsList.prepend(card);
@@ -296,8 +549,17 @@ function renderJobCard(job) {
 
 function updateCardContent(card, job) {
     const statusClass = `status-${job.status}`;
-    const faceTagsHtml = job.faceTags ? `<span class="job-face-tags">From your photo: ${escapeHtml(Array.isArray(job.faceTags) ? job.faceTags.join(', ') : job.faceTags)}</span>` : '';
+    const kindLabel = getKindLabel(job.kind);
     
+    // Update Header
+    const header = card.querySelector('.job-header');
+    if (header) {
+        header.innerHTML = `
+            <span class="kind-badge ${job.kind}">${kindLabel}</span>
+            <span>${getRelativeTime(job.created)}</span>
+        `;
+    }
+
     // Update Images
     const imagesDiv = card.querySelector('.job-images');
     if (job.images && job.images.length > 0) {
@@ -335,7 +597,28 @@ function updateCardContent(card, job) {
         if (job.status === 'running') {
             actionsDiv.innerHTML = `<button class="secondary-btn" onclick="cancelJob('${job.promptId}')">Cancel</button>`;
         } else if (job.status === 'done') {
-            actionsDiv.innerHTML = `<a href="/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(job.images[0].filename)}&subfolder=${encodeURIComponent(job.images[0].subfolder)}" download class="secondary-btn">Download</a>`;
+            if (job.kind === 'image') {
+                actionsDiv.innerHTML = `<a href="/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(job.images[0].filename)}&subfolder=${encodeURIComponent(job.images[0].subfolder)}" download class="secondary-btn">Download</a>`;
+            } else if (job.kind === 'video') {
+                actionsDiv.innerHTML = `
+                    <div class="download-links">
+                        <a href="/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(job.images[0].filename)}&subfolder=${encodeURIComponent(job.images[0].subfolder)}&download=1" class="secondary-btn">Download MP4</a>
+                    </div>
+                `;
+            } else {
+                const audioSrc = `/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(job.files[0].name)}`;
+                actionsDiv.innerHTML = `
+                    <div class="job-audio-player">
+                        <audio controls preload="none" src="${audioSrc}">
+                            Your browser does not support the audio element.
+                        </audio>
+                    </div>
+                    <div class="download-links">
+                        <a href="/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(job.files[0].name)}&download=1" class="secondary-btn">Download OGG</a>
+                        <a href="/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(job.files[1]?.name || job.files[0].name)}&download=1" class="secondary-btn">Download WAV</a>
+                    </div>
+                `;
+            }
         } else {
             actionsDiv.innerHTML = '';
         }
@@ -343,8 +626,6 @@ function updateCardContent(card, job) {
 }
 
 function updatePreview(promptId, url) {
-    // This is called when a preview arrives for a running job
-    // We need to find the running card and update its image
     const card = document.querySelector(`[data-prompt-id="${promptId}"]`);
     if (card) {
         const imagesDiv = card.querySelector('.job-images');
@@ -362,16 +643,48 @@ function cancelJob(promptId) {
     fetch(`${API_BASE}/jobs/${promptId}/cancel`, { method: 'POST' })
         .then(res => {
             if (!res.ok) throw new Error('Cancel failed');
-            // Refresh list
             loadJobs();
         })
         .catch(err => alert(err.message));
 }
 
 // Helpers
+function getKindLabel(kind) {
+    const map = { 
+        'image': getPresetLabel(currentPreset), 
+        'video': 'Video', 
+        'music': 'Music', 
+        'sfx': 'Sound Effect' 
+    };
+    return map[kind] || kind;
+}
+
 function getPresetLabel(id) {
     const map = { 'oc': 'OC', 'portrait': 'Portrait', 'scene': 'Scene' };
     return map[id] || id;
+}
+
+function formatPosition(pos) {
+    if (pos === 0) return 'Starting...';
+    const suffixes = ['', 'st', 'nd', 'rd'];
+    const suffix = suffixes[pos % 100 - (pos % 10 === 0 ? 10 : 0)] || 'th';
+    return `${pos}${suffix} in line`;
+}
+
+function statusText(job) {
+    if (job.status === 'error' && job.error) return `Error: ${job.error}`;
+    return formatStatus(job.status);
+}
+
+function formatStatus(status) {
+    const map = {
+        'queued': 'Queued',
+        'running': 'Generating...',
+        'done': 'Done',
+        'error': 'Error',
+        'cancelled': 'Cancelled'
+    };
+    return map[status] || status;
 }
 
 function getRelativeTime(timestamp) {
@@ -385,24 +698,28 @@ function getRelativeTime(timestamp) {
     return `${hours} hr ago`;
 }
 
-function statusText(job) {
-    // Errors show ComfyUI's message, so friends can tell what went wrong
-    return job.status === 'error' && job.error ? `Error: ${job.error}` : formatStatus(job.status);
-}
-
-function formatStatus(status) {
-    const map = {
-        'queued': 'Waiting in line',
-        'running': 'Generating...',
-        'done': 'Done',
-        'error': 'Error',
-        'cancelled': 'Cancelled'
-    };
-    return map[status] || status;
-}
-
 function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML;
+}
+
+// Animate Image Logic
+function animateImage(promptId, filename) {
+    // Set hidden inputs
+    startImagePromptIdInput.value = promptId;
+    startImageFilenameInput.value = filename;
+    
+    // Show preview
+    const thumbUrl = `/api/image?promptId=${encodeURIComponent(promptId)}&filename=${encodeURIComponent(filename)}&subfolder=${encodeURIComponent('')}`;
+    startImageThumb.src = thumbUrl;
+    startImagePreview.style.display = 'flex';
+    startImagePlaceholder.style.display = 'none';
+    
+    // Switch to video tab
+    switchTab('video');
+    
+    // Scroll to form
+    const form = document.getElementById('generate-form-video');
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
