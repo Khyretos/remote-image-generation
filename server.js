@@ -420,7 +420,7 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
       notify(newJob);
       await freeOllama();
       await comfy.queue(graph, promptId);
-    }).catch(e => {
+    }, newJob.kind).catch(e => {
       dequeue(newJob);
       if (!newJob.finished) { newJob.status = 'error'; newJob.error = e.message; newJob.finished = true; notify(newJob); }
     });
