@@ -1,13 +1,24 @@
-version: '3.8'
-
+# Kreative Studio: prompt (and optional photo) -> anime-style image via ComfyUI on the GPU PC.
+# Behind NPM + the shared Keycloak gate (sso-gate), which sets X-Forwarded-Email.
 services:
-  frontend:
+  studio:
     build: .
-    container_name: sdnext-frontend
-    ports:
-      - "3000:3000"
-    environment:
-      - API_TARGET=https://sd.kreative-kompas.com
-      - LOGIN_ENABLED=true
-      # - NODE_TLS_REJECT_UNAUTHORIZED=0
+    image: kreative-studio:local
+    container_name: kreative-studio
     restart: unless-stopped
+    environment:
+      - COMFY_URL=http://gpu-pc:8188      # the GPU PC's ComfyUI (ufw: the server only)
+      - OVMS_URL=http://ovms:8000                 # Coder describes uploaded photos
+      - OLLAMA_URL=http://gpu-pc:11434    # unloaded before each run
+      - OVMS_KEY=${OVMS_KEY}
+      - ADULT_USERS=${ADULT_USERS}                # e-mails allowed to use the questionable/explicit ratings
+      - MAX_UPLOAD_MB=12
+      - TZ=Europe/Amsterdam
+    mem_limit: 512m
+    networks:
+      - outside
+
+networks:
+  outside:
+    external: true
+    name: nginx-reverse-proxy_default

@@ -1,256 +1,109 @@
+<!-- public/index.html -->
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>SD.Next · Art Studio</title>
-    <link rel="stylesheet" href="css/style.css">
-    <!-- AUTH_CONFIG -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kreative Studio</title>
+    <link rel="stylesheet" href="/css/style.css">
 </head>
-
 <body>
-    <!-- Login Page -->
-    <div id="loginContainer" class="login-container">
-        <div class="login-card">
-            <h1>🎨 SD.Next · Art Studio</h1>
-            <p>Enter your SD.Next credentials to continue</p>
-            <div class="input-group">
-                <label for="loginUsername" data-tooltip="Your SD.Next username">Username</label>
-                <input type="text" id="loginUsername" placeholder="username">
-            </div>
-            <div class="input-group">
-                <label for="loginPassword" data-tooltip="Your SD.Next password">Password</label>
-                <input type="password" id="loginPassword" placeholder="password">
-            </div>
-            <div class="checkbox-row">
-                <input type="checkbox" id="rememberMe" checked>
-                <label for="rememberMe">Keep me logged in (session only)</label>
-            </div>
-            <button class="login-btn" id="loginBtn">🔐 Log in</button>
-            <div id="loginError" class="error-message"></div>
+    <header class="header">
+        <div class="header-left">
+            <h1>Kreative Studio</h1>
         </div>
-    </div>
-
-    <!-- Main Application (hidden until login) -->
-    <div id="appContainer" class="app-container" style="display: none;">
-        <header class="main-header">
-            <h1>🎨 SD.Next · Art Studio</h1>
-            <div class="header-controls">
-                <div class="theme-toggle" id="themeToggle" data-tooltip="Switch between dark and light theme">🌙 Dark
-                </div>
-                <div class="model-status" id="modelStatus">
-                    ⚪ Model: <span id="currentModelName">not loaded</span>
-                </div>
-                <button class="icon-btn" id="openSettingsBtn"
-                    data-tooltip="Configure prompt enhancer (Ollama / OpenAI)">⚙️</button>
-                <button class="icon-btn" id="logoutBtn" data-tooltip="Log out">🚪</button>
-            </div>
-        </header>
-
-        <div class="main-layout">
-            <!-- LEFT COLUMN: All settings -->
-            <div class="settings-column">
-                <div class="tabs">
-                    <button class="tab-btn active" data-tab="txt2img" data-tooltip="Generate from text description">📝
-                        Text to Image</button>
-                    <button class="tab-btn" data-tab="img2img" data-tooltip="Generate from an initial image">🖼️ Image
-                        to Image</button>
-                </div>
-
-                <!-- Common settings -->
-                <div class="common-settings">
-                    <div class="input-group">
-                        <label data-tooltip="Describe what you want to generate">Prompt</label>
-                        <textarea id="prompt" rows="3" placeholder="A beautiful landscape..."></textarea>
-                        <button class="enhance-btn" id="enhancePromptBtn"
-                            data-tooltip="Use AI to improve your prompt (configurable in settings)">✨ Enhance</button>
-                    </div>
-                    <div class="input-group">
-                        <label data-tooltip="Things you don't want in the image">Negative prompt</label>
-                        <textarea id="negativePrompt" rows="2" placeholder="blurry, bad quality..."></textarea>
-                    </div>
-
-                    <div class="row two-col">
-                        <div class="input-group">
-                            <label data-tooltip="Stable Diffusion model to use">Model</label>
-                            <select id="modelSelect"></select>
-                            <span class="model-loading" id="modelLoading" style="display:none;">⏳ loading...</span>
-                        </div>
-                        <div class="input-group">
-                            <label data-tooltip="Apply a pre‑defined style">Style</label>
-                            <!-- Custom dropdown for styles with image previews -->
-                            <div class="custom-dropdown" id="styleDropdown">
-                                <button class="dropdown-button" id="styleDropdownButton">
-                                    <span id="selectedStyleText">None</span>
-                                    <span class="dropdown-arrow">▼</span>
-                                </button>
-                                <ul class="dropdown-menu" id="styleDropdownMenu"></ul>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="input-group">
-                        <label data-tooltip="Preset image proportions">Aspect ratio</label>
-                        <div class="aspect-row" id="aspectBtns">
-                            <button type="button" class="aspect-btn" data-width="512" data-height="512"
-                                data-tooltip="Square 1:1">1:1</button>
-                            <button type="button" class="aspect-btn" data-width="512" data-height="768"
-                                data-tooltip="Portrait 2:3">2:3</button>
-                            <button type="button" class="aspect-btn" data-width="768" data-height="512"
-                                data-tooltip="Landscape 3:2">3:2</button>
-                            <button type="button" class="aspect-btn" data-width="1024" data-height="1024"
-                                data-tooltip="Square HD">1:1 HD</button>
-                        </div>
-                    </div>
-                    <div class="row two-col">
-                        <div class="input-group">
-                            <label data-tooltip="Image width in pixels (must be multiple of 64)">Width</label>
-                            <input type="number" id="width" value="512" min="64" max="2048" step="64">
-                        </div>
-                        <div class="input-group">
-                            <label data-tooltip="Image height in pixels (must be multiple of 64)">Height</label>
-                            <input type="number" id="height" value="512" min="64" max="2048" step="64">
-                        </div>
-                    </div>
-
-                    <details class="advanced-settings">
-                        <summary data-tooltip="More generation parameters">⚙️ Advanced settings</summary>
-                        <div class="row two-col">
-                            <div class="input-group">
-                                <label
-                                    data-tooltip="Number of sampling steps – higher = better quality but slower">Steps</label>
-                                <input type="number" id="steps" value="20" min="1" max="150">
-                            </div>
-                            <div class="input-group">
-                                <label data-tooltip="How closely to follow the prompt (Classifier Free Guidance)">CFG
-                                    scale</label>
-                                <input type="number" id="cfgScale" value="7.0" min="1" max="30" step="0.5">
-                            </div>
-                        </div>
-                        <div class="row two-col">
-                            <div class="input-group">
-                                <label data-tooltip="Random seed (-1 for random)">Seed</label>
-                                <input type="number" id="seed" value="-1">
-                            </div>
-                            <div class="input-group">
-                                <label data-tooltip="Sampling method – affects generation style">Sampler</label>
-                                <select id="sampler"></select>
-                            </div>
-                        </div>
-                        <div class="input-group">
-                            <label data-tooltip="Skip some CLIP layers – can change style">CLIP skip</label>
-                            <input type="number" id="clipSkip" value="1" min="1" max="12">
-                        </div>
-                    </details>
-
-                    <details class="lora-section">
-                        <summary data-tooltip="Add LoRAs or embeddings to your prompt">🧩 LoRAs & Embeddings</summary>
-                        <div class="lora-embedding-container">
-                            <div class="tag-group">
-                                <label>LoRAs (click to add)</label>
-                                <div id="loraContainer" class="tag-container"></div>
-                            </div>
-                            <div class="tag-group">
-                                <label>Embeddings (click to add)</label>
-                                <div id="embeddingContainer" class="tag-container"></div>
-                            </div>
-                        </div>
-                    </details>
-                </div>
-
-                <!-- Img2Img extra controls -->
-                <div id="img2imgExtra" class="tab-extra" style="display: none;">
-                    <div class="input-group">
-                        <label data-tooltip="Initial image for img2img">Reference image (drag & drop or click)</label>
-                        <div class="dropzone" id="dropzone">
-                            <input type="file" id="initImage" accept="image/png,image/jpeg" style="display: none;">
-                            <div class="dropzone-content">
-                                <span>📁 Drop image or click to select</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="input-group">
-                        <label data-tooltip="How much to change the image (0 = no change, 1 = completely new)">Denoising
-                            strength</label>
-                        <input type="range" id="denoisingStrength" min="0" max="1" step="0.05" value="0.75"
-                            class="modern-slider">
-                        <span id="denoisingValue">0.75</span>
-                    </div>
-                </div>
-
-                <button class="generate-btn" id="generateBtn" data-tooltip="Start generating!">✨ Generate</button>
-            </div>
-
-            <!-- RIGHT COLUMN: Image display, progress, and reference preview -->
-            <div class="image-column">
-                <div id="referencePreview" class="reference-preview" style="display: none;">
-                    <img id="referenceImage" src="" alt="Reference">
-                    <button class="remove-reference" id="removeReference"
-                        data-tooltip="Remove reference image">✕</button>
-                </div>
-
-                <div id="progressArea" class="progress-area" style="display: none;">
-                    <div class="status" id="progressStatus">Starting...</div>
-                    <div class="progress-bar">
-                        <div class="progress-fill" id="progressFill"></div>
-                    </div>
-                    <div class="elapsed-time" id="elapsedTime">⏱️ 0.0s</div>
-                    <img id="previewImage" class="preview-image" style="display: none;" alt="progress preview">
-                </div>
-
-                <div id="resultArea" style="display: none; text-align: center;">
-                    <img id="generatedImage" class="result-image" src="" alt="Generated image">
-                    <div>
-                        <a id="downloadLink" class="download-btn" download="generated.png"
-                            data-tooltip="Download this image">⬇️ Download</a>
-                    </div>
-                </div>
-
-                <div id="placeholderImage" class="placeholder-image">
-                    🖼️ Your generated image will appear here
-                </div>
-            </div>
+        <div class="header-right">
+            <span id="user-email" class="muted-text"></span>
         </div>
-    </div>
+    </header>
 
-    <!-- Settings Modal for Prompt Enhancer -->
-    <div id="settingsModal" class="modal">
-        <div class="modal-content">
-            <span class="close">&times;</span>
-            <h2>⚙️ Prompt Enhancer Settings</h2>
-            <p>Configure connection to an LLM (Ollama or OpenAI‑compatible) to improve your prompts.</p>
-            <div class="input-group">
-                <label data-tooltip="Enable or disable prompt enhancement">Enable enhancer</label>
-                <input type="checkbox" id="enhancerEnabled">
-            </div>
-            <div class="input-group">
-                <label
-                    data-tooltip="API endpoint (e.g., http://localhost:11434 for Ollama, or https://api.openai.com/v1)">Base
-                    URL</label>
-                <input type="url" id="llmBaseUrl" placeholder="http://localhost:11434">
-            </div>
-            <div class="input-group">
-                <label data-tooltip="Model name (e.g., llama3, gpt-3.5-turbo)">Model</label>
-                <input type="text" id="llmModel" placeholder="llama3">
-            </div>
-            <div class="input-group">
-                <label data-tooltip="API key (if required, e.g., for OpenAI)">API Key (optional)</label>
-                <input type="password" id="llmApiKey" placeholder="sk-...">
-            </div>
-            <div class="input-group">
-                <label data-tooltip="System prompt to guide the enhancement">System prompt</label>
-                <textarea id="llmSystemPrompt"
-                    rows="3">You are a prompt engineering assistant. Improve the given prompt for Stable Diffusion. Add details about lighting, composition, style, and quality. Keep it concise but descriptive. Only output the enhanced prompt.</textarea>
-            </div>
-            <button id="saveLlmSettings" class="modal-btn">Save</button>
-        </div>
-    </div>
+    <main class="container">
+        <section class="panel form-panel">
+            <form id="generate-form" novalidate>
+                <!-- Preset Selection -->
+                <div class="preset-group">
+                    <label class="sr-only">Select Aspect Ratio</label>
+                    <div class="preset-toggles" role="radiogroup" aria-label="Aspect Ratio">
+                        <button type="button" class="preset-btn active" data-preset="oc" role="radio" aria-checked="true" aria-label="OC - Front, side and back views of your hero">
+                            <span class="preset-icon">👤</span>
+                            <span class="preset-label">OC</span>
+                            <span class="preset-hint">Front, side and back views</span>
+                        </button>
+                        <button type="button" class="preset-btn" data-preset="portrait" role="radio" aria-label="Portrait - Upper-body character for visual novels">
+                            <span class="preset-icon">🎨</span>
+                            <span class="preset-label">Portrait</span>
+                            <span class="preset-hint">Upper-body character</span>
+                        </button>
+                        <button type="button" class="preset-btn" data-preset="scene" role="radio" aria-label="Scene - Wide scene with background">
+                            <span class="preset-icon">🌍</span>
+                            <span class="preset-label">Scene</span>
+                            <span class="preset-hint">Wide scene with background</span>
+                        </button>
+                    </div>
+                </div>
 
-    <!-- Custom tooltip container -->
-    <div id="customTooltip" class="custom-tooltip"></div>
+                <!-- Prompt Input -->
+                <div class="input-group">
+                    <label for="prompt-input">Prompt</label>
+                    <textarea id="prompt-input" rows="3" maxlength="2000" placeholder="Describe your character: armour, colours, hair, weapon, powers..."></textarea>
+                    <div class="char-counter"><span id="char-count">0</span>/2000</div>
+                </div>
 
-    <script src="js/main.js"></script>
+                <!-- Photo Upload -->
+                <div class="input-group">
+                    <label for="file-upload" class="drop-zone">
+                        <span class="drop-icon">📷</span>
+                        <span class="drop-text">Your photo (optional)</span>
+                        <span class="drop-hint">Used only to match face, skin tone and hair</span>
+                        <input type="file" id="file-upload" accept="image/*" hidden>
+                    </label>
+                    <div id="preview-container" class="preview-container">
+                        <img id="preview-image" alt="Preview">
+                        <button type="button" id="remove-photo" class="icon-btn" aria-label="Remove photo">✕</button>
+                    </div>
+                </div>
+
+                <!-- Likeness Slider -->
+                <div id="likeness-group" class="input-group">
+                    <label for="face-weight">Likeness</label>
+                    <input type="range" id="face-weight" min="0.3" max="1.1" step="0.05" value="0.85">
+                </div>
+
+                <!-- Rating Select -->
+                <div class="input-group">
+                    <label for="rating-select">Rating</label>
+                    <select id="rating-select">
+                        <option value="general">General</option>
+                        <option value="sensitive">Sensitive</option>
+                        <!-- Adult options injected via JS -->
+                    </select>
+                </div>
+
+                <!-- Advanced Details -->
+                <details id="advanced-details">
+                    <summary>Advanced Options</summary>
+                    <div class="input-group">
+                        <label for="seed-input">Seed (leave empty for random)</label>
+                        <input type="number" id="seed-input" placeholder="e.g. 12345">
+                    </div>
+                </details>
+
+                <!-- Generate Button -->
+                <div class="action-area">
+                    <button type="submit" id="generate-btn" class="primary-btn">Generate</button>
+                    <div id="error-msg" role="alert" class="error-text"></div>
+                </div>
+            </form>
+        </section>
+
+        <section class="panel job-panel">
+            <h2>Your Images</h2>
+            <div id="jobs-list" class="jobs-list">
+                <!-- Job cards injected here -->
+            </div>
+        </section>
+    </main>
+
+    <script src="/js/main.js"></script>
 </body>
-
 </html>

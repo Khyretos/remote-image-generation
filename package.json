@@ -1,17 +1,18 @@
 {
-  "name": "sdnext-simple-frontend",
-  "version": "2.0.0",
-  "description": "Simple, modern frontend for SD.Next with built-in CORS proxy",
+  "name": "kreative-studio",
+  "version": "3.0.0",
+  "description": "Kreative Studio: prompt (and photo) to anime-style images through ComfyUI, behind Keycloak",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "express": "^4.18.2",
-    "http-proxy-middleware": "^2.0.6"
+    "express": "^4.21.2",
+    "multer": "^2.0.2",
+    "ws": "^8.18.3"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "license": "MIT"
 }
