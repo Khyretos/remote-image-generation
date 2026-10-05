@@ -723,3 +723,29 @@ function animateImage(promptId, filename) {
     const form = document.getElementById('generate-form-video');
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+
+// Lightbox for result thumbnails (Claude): click opens the full image over the page; a click
+// outside it or Esc closes it. Ctrl/Cmd-click still opens the image in a new tab.
+document.addEventListener('click', (e) => {
+    const link = e.target.closest('.job-image-link');
+    if (!link || e.ctrlKey || e.metaKey || e.button !== 0) return;
+    e.preventDefault();
+    const box = document.createElement('div');
+    box.className = 'lightbox';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', 'Image preview');
+    const img = document.createElement('img');
+    img.src = link.href;
+    img.alt = 'Full-size image';
+    const open = document.createElement('a');
+    open.href = link.href;
+    open.target = '_blank';
+    open.className = 'secondary-btn';
+    open.textContent = 'Open in new tab';
+    box.append(img, open);
+    const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+    box.addEventListener('click', (ev) => { if (ev.target === box) close(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(box);
+});
