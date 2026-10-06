@@ -749,3 +749,101 @@ document.addEventListener('click', (e) => {
     document.addEventListener('keydown', onKey);
     document.body.appendChild(box);
 });
+
+// GPU-03: "Studio runs on" (Kompanion's setting) in the header; only the studio admin can change it.
+async function loadStudioTarget() {
+  const el = document.getElementById('studio-target');
+  if (!el) return;
+
+  try {
+    const res = await fetch('/api/studio-target');
+    if (!res.ok) {
+      el.hidden = true;
+      return;
+    }
+    const t = await res.json();
+    renderStudioTarget(t);
+  } catch (e) {
+    el.hidden = true;
+  }
+}
+
+function renderStudioTarget(t) {
+  const el = document.getElementById('studio-target');
+  if (!el) return;
+
+  el.replaceChildren();
+  el.hidden = false;
+
+  const label = document.createElement('span');
+  label.className = 'st-label';
+  label.textContent = 'Studio runs on';
+  el.appendChild(label);
+
+  const choicesContainer = document.createElement('span');
+  choicesContainer.className = 'st-choices';
+  choicesContainer.role = 'group';
+  choicesContainer.setAttribute('aria-label', 'Studio runs on');
+
+  for (const c of t.choices) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = c.label;
+    btn.title = c.cost;
+    btn.dataset.target = c.value;
+    btn.setAttribute('aria-pressed', String(c.value === t.target));
+    btn.disabled = !t.canChange;
+
+    btn.addEventListener('click', () => setStudioTarget(c.value));
+    choicesContainer.appendChild(btn);
+  }
+
+  el.appendChild(choicesContainer);
+
+  let costText = '';
+  const chosenChoice = t.choices.find(c => c.value === t.target);
+  if (chosenChoice && chosenChoice.cost) {
+    costText = chosenChoice.cost;
+  } else if (chosenChoice) {
+    costText = `Studio jobs run on ${chosenChoice.label}.`;
+  }
+
+  const costSpan = document.createElement('span');
+  costSpan.className = 'st-cost';
+  costSpan.textContent = costText + (t.queued > 0 ? ` · ${t.queued} queued` : '');
+  el.appendChild(costSpan);
+}
+
+async function setStudioTarget(target) {
+  const el = document.getElementById('studio-target');
+  if (!el) return;
+
+  const res = await fetch('/api/studio-target', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ target })
+  });
+
+  let errorMsg = 'Could not change it';
+  if (!res.ok) {
+    try {
+      const errData = await res.json();
+      errorMsg = errData.error || errorMsg;
+    } catch (e) {
+      // ignore parse errors
+    }
+  }
+
+  const costSpan = el.querySelector('.st-cost');
+  if (!res.ok && costSpan) {
+    costSpan.textContent = errorMsg;
+    return; // keep the message visible; the 15 s refresh shows the current state again
+  }
+
+  loadStudioTarget();
+}
+
+loadStudioTarget();
+setInterval(loadStudioTarget, 15000);

@@ -13,6 +13,9 @@ services:
       - OVMS_KEY=${OVMS_KEY}
       - ADULT_USERS=${ADULT_USERS}                # e-mails allowed to use the questionable/explicit ratings
       - MAX_UPLOAD_MB=12
+      - KOMPANION_URL=http://kreative-kompanion:8080   # GPU-03: "Studio runs on" lives in Kompanion
+      - KOMPANION_STUDIO_TOKEN=${KOMPANION_STUDIO_TOKEN}
+      - STUDIO_ADMINS=${STUDIO_ADMINS}              # e-mails that may change where the studio runs
       - TZ=Europe/Amsterdam
     volumes:
       - ./data:/data                              # jobs.json (the library survives restarts)

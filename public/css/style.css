@@ -622,3 +622,20 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
   justify-content: center; z-index: 100; padding: 16px; cursor: zoom-out; }
 .lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; cursor: default; }
 .lightbox a { position: absolute; top: 16px; right: 16px; }
+
+/* GPU-03: "Studio runs on" (Kompanion's setting) in the header */
+.header-right { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; justify-content: flex-end; }
+.studio-target { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.studio-target .st-label { color: var(--mist); font-weight: 600; }
+.studio-target .st-choices { display: inline-flex; flex-wrap: wrap; gap: 2px; background: var(--night); border-radius: 1rem; padding: 2px; }
+.studio-target button { background: transparent; color: var(--mist); border: 0; border-radius: 1rem; padding: 0.2rem 0.65rem; font: inherit; font-size: 0.8rem; cursor: pointer; }
+.studio-target button[aria-pressed="true"] { background: var(--orange); color: var(--night); }
+.studio-target button:disabled { cursor: default; }
+.studio-target button:focus-visible { outline: var(--focus-width) solid var(--orange); outline-offset: var(--focus-offset); }
+.studio-target .st-cost { color: var(--muted-dark); font-size: 0.8rem; }
+@media (prefers-color-scheme: light) {
+  .studio-target .st-label, .studio-target button { color: var(--white); }
+  .studio-target .st-choices { background: rgba(0, 0, 0, 0.25); }
+  .studio-target button[aria-pressed="true"] { background: var(--white); color: var(--night); }
+  .studio-target .st-cost { color: var(--mist); }
+}

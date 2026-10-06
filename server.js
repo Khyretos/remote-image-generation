@@ -241,6 +241,64 @@ app.get('/api/me', async (req, res) => {
   }
 });
 
+const KOMPANION_URL = process.env.KOMPANION_URL || 'http://kreative-kompanion:8080';
+const KOMPANION_STUDIO_TOKEN = process.env.KOMPANION_STUDIO_TOKEN || '';
+const STUDIO_ADMINS = (process.env.STUDIO_ADMINS || '').split(',').map(u => u.trim().toLowerCase()).filter(Boolean);
+
+function isStudioAdmin(email) {
+  return STUDIO_ADMINS.includes(email.toLowerCase());
+}
+
+async function kompanionTarget(method, body) {
+  const r = await fetch(`${KOMPANION_URL}/api/studio/target/service`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${KOMPANION_STUDIO_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!r.ok) throw new Error(`Kompanion answered ${r.status}`);
+  return r.json();
+}
+
+// GPU-03: where the studio runs (Kompanion's setting), shown and changed in the header.
+app.get('/api/studio-target', async (req, res) => {
+  try {
+    const t = await kompanionTarget('GET');
+    res.json({ ...t, canChange: isStudioAdmin(req.userEmail) });
+  } catch (err) {
+    res.status(502).json({ error: `Kompanion is not reachable: ${err.message}` });
+  }
+});
+
+app.put('/api/studio-target', async (req, res) => {
+  if (!isStudioAdmin(req.userEmail)) {
+    return res.status(403).json({ error: 'Only the studio admin can change where the studio runs.' });
+  }
+  const target = String((req.body && req.body.target) || '');
+  try {
+    res.json(await kompanionTarget('PUT', { target, by: req.userEmail }));
+  } catch (err) {
+    res.status(502).json({ error: `Kompanion refused: ${err.message}` });
+  }
+});
+
+/** GPU-03: why this app may not queue now ("" when it may). This app only drives the GPU PC;
+ * when Kompanion can't be reached, it keeps working as before. */
+async function studioBlocked() {
+  try {
+    const t = await kompanionTarget('GET');
+    if (t.target === 'off') return 'The studio is off. The studio admin can switch it on in the header.';
+    const chosen = (t.choices || []).find(c => c.value === t.target);
+    if (t.target !== 'auto' && chosen && !chosen.label.startsWith('the GPU PC')) {
+      return `The studio runs on ${chosen.label} now, not on the GPU PC. Ask the studio admin to switch it back.`;
+    }
+  } catch (err) { /* Kompanion down: no change in behaviour */ }
+  return '';
+}
+
 // 2. GET /api/presets
 app.get('/api/presets', async (req, res) => {
   try {
@@ -259,6 +317,8 @@ app.get('/api/presets', async (req, res) => {
 // 3. POST /api/generate
 app.post('/api/generate', upload.single('face'), async (req, res) => {
   try {
+    const blocked = await studioBlocked();
+    if (blocked) return res.status(409).json({ error: blocked });
     const { preset, prompt, rating = 'general', seed, faceWeight = 0.85 } = req.body;
 
     // Validation
@@ -441,6 +501,8 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
 // 3b. POST /api/audio: music (HeartMuLa) or a sound effect (MOSS) on the GPU PC
 app.post('/api/audio', async (req, res) => {
   try {
+    const blocked = await studioBlocked();
+    if (blocked) return res.status(409).json({ error: blocked });
     const { kind, prompt = '', lyrics = '[Instrumental]' } = req.body || {};
     if (!['music', 'sfx'].includes(kind)) return res.status(400).json({ error: 'kind must be music or sfx' });
     if (!prompt.trim() || prompt.length > 1000) return res.status(400).json({ error: 'A description (up to 1000 characters) is required.' });
@@ -695,10 +757,14 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-// Start Server
-app.listen(PORT, () => {
-  // Ensure connection is established
-  comfy.connect();
-  loadJobs();
-  console.log(`Kreative Studio server running on port ${PORT}`);
-});
+// Start Server (not when a test requires this file)
+if (require.main === module) {
+  app.listen(PORT, () => {
+    // Ensure connection is established
+    comfy.connect();
+    loadJobs();
+    console.log(`Kreative Studio server running on port ${PORT}`);
+  });
+}
+
+module.exports = { app };
