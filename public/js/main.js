@@ -28,7 +28,7 @@ const ratingSelect = document.getElementById('rating-select');
 const advancedDetails = document.getElementById('advanced-details');
 const seedInput = document.getElementById('seed-input');
 const generateBtn = document.getElementById('generate-btn');
-const generate4Btn = document.getElementById('generate-4-btn');
+const makeFour = document.getElementById('make-four');
 const errorMsg = document.getElementById('error-msg');
 const jobsList = document.getElementById('jobs-list');
 const reconnectingNotice = document.querySelector('.reconnecting');
@@ -49,7 +49,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadUser();
     await loadPresets();
     await loadTypes();
-    showLicenceWarning();
+    applyPresetOptions(); // KS-05: the first type's size and hint (also shows its licence warning)
     await loadJobs();
     setupEventSource();
     
@@ -106,7 +106,6 @@ async function loadPresets() {
         const preset = presets.find(p => p.id === presetId);
         if (preset) {
             btn.querySelector('.preset-label').textContent = preset.label;
-            btn.querySelector('.preset-hint').textContent = preset.hint;
         }
     });
 }
@@ -126,7 +125,7 @@ async function loadTypes() {
     const res = await fetch(`${API_BASE}/types`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    if (data.enabled) generate4Btn.hidden = false;
+    if (data.enabled) document.getElementById('make-four-group').hidden = false;
     kTypes = data.types || [];
     presetWarn = data.warnings || {};
     const iconMap = { character: '🧍', scene: '🏞️', landscape: '⛰️', sprite: '👾', icon: '🔷' };
@@ -141,11 +140,9 @@ async function loadTypes() {
       btn.ariaChecked = String(false);
       btn.ariaLabel = `${t.label} - ${t.hint}`;
       const iconChar = iconMap[t.id] || '✨';
-      btn.innerHTML = `<span class="preset-icon">${iconChar}</span><span class="preset-label"></span><span class="preset-hint"></span>`;
+      btn.innerHTML = `<span class="preset-icon">${iconChar}</span><span class="preset-label"></span>`;
       const labelSpan = btn.querySelector('.preset-label');
-      const hintSpan = btn.querySelector('.preset-hint');
       if (labelSpan) labelSpan.textContent = t.label;
-      if (hintSpan) hintSpan.textContent = t.hint;
       container.appendChild(btn);
     }
   } catch (e) {
@@ -174,6 +171,9 @@ function renderSizes(sizes) {
   }
 }
 
+const PRESET_SIZE = { oc: 'wide', portrait: 'tall', scene: 'wide' };
+const PRESET_HINT = { oc: 'Front, side and back views of your hero', portrait: 'Upper-body character for visual novels', scene: 'Wide scene with background' };
+
 function applyPresetOptions() {
   const t = kType(currentPreset);
   if (t) {
@@ -184,11 +184,13 @@ function applyPresetOptions() {
     if (!t.face && uploadedFile) removePhoto();
     document.getElementById('rating-group').hidden = !t.rating;
   } else {
-    document.getElementById('size-group').hidden = true;
-    currentSize = null;
+    document.getElementById('size-group').hidden = false;
+    currentSize = PRESET_SIZE[currentPreset] || 'square';
+    renderSizes([currentSize]);
     document.getElementById('face-group').hidden = false;
     document.getElementById('rating-group').hidden = false;
   }
+  document.getElementById('type-hint').textContent = t ? t.hint : (PRESET_HINT[currentPreset] || '');
   showLicenceWarning();
 }
 
@@ -268,7 +270,6 @@ async function submitImage(count) {
     }
 
     generateBtn.disabled = true;
-    generate4Btn.disabled = true;
     errorMsg.textContent = "";
 
     const t = kType(currentPreset);
@@ -295,14 +296,12 @@ async function submitImage(count) {
         showError(err.message);
     } finally {
         generateBtn.disabled = false;
-        generate4Btn.disabled = false;
     }
 }
 
 function setupFormSubmit() {
     // Image Form
-    generateBtn.addEventListener('click', (e) => { e.preventDefault(); submitImage(1); });
-    generate4Btn.addEventListener('click', (e) => { e.preventDefault(); submitImage(4); });
+    generateBtn.addEventListener('click', (e) => { e.preventDefault(); submitImage(makeFour && makeFour.checked ? 4 : 1); });
 
     // Video Form
     const videoSecondsRange = document.getElementById('video-seconds');
