@@ -4,7 +4,7 @@ const { build, mergeTags, PRESETS } = require('./lib/graphs');
 const { Comfy } = require('./lib/comfy');
 const { buildVideo } = require('./lib/video');
 const { Gpu } = require('./lib/gpu');
-const { Kompanion, presetType, sizeName, videoFrames } = require('./lib/kompanion');
+const { Kompanion, presetType, sizeName, videoFrames, importPayload, runJob } = require('./lib/kompanion');
 const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
@@ -697,9 +697,58 @@ function trimJobs() {
   while (jobs.size > 500) jobs.delete(jobs.keys().next().value);
 }
 
+// KS-03: one library with Kompanion: this user's finished local jobs go to Kompanion once, and the runs they made there show here.
+
+const lastSync = new Map();
+async function syncLibrary(req) {
+  if (!kompanion.enabled) return;
+  const now = Date.now();
+  if (now - (lastSync.get(req.userId) || 0) < 15000) return;
+  lastSync.set(req.userId, now);
+
+  let changed = false;
+  for (const job of jobs.values()) {
+    if (job.user !== req.userId || job.imported) continue;
+    const payload = importPayload(job, GENERATED);
+    if (!payload) continue;
+    try {
+      await kompanion.importJob(req.userEmail, payload);
+      job.imported = true;
+      changed = true;
+    } catch (e) {
+      console.warn(`[KS-03] import ${job.promptId}: ${e.message}`);
+    }
+  }
+
+  let runs = [];
+  try {
+    runs = await kompanion.mine(req.userEmail);
+  } catch (e) {
+    console.warn(`[KS-03] mine: ${e.message}`);
+  }
+
+  const known = new Set();
+  for (const job of jobs.values()) {
+    known.add(job.promptId);
+    if (job.kompanionId) known.add(job.kompanionId);
+  }
+
+  for (const run of runs) {
+    if (known.has(run.id) || (run.state !== 'done' && run.state !== 'failed')) continue;
+    const job = runJob(run, req.userId, req.userEmail);
+    jobs.set(job.promptId, job);
+    changed = true;
+  }
+
+  if (changed) {
+    trimJobs();
+    saveJobs();
+  }
+}
 // 4. GET /api/jobs
 app.get('/api/jobs', async (req, res) => {
   try {
+    await syncLibrary(req);
     const userJobs = Array.from(jobs.values())
       .filter(job => job.user === req.userId)
       .sort((a, b) => b.created - a.created)
@@ -875,4 +924,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app };
+module.exports = { app, loadJobs };
