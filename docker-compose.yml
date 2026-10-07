@@ -15,6 +15,9 @@ services:
       - MAX_UPLOAD_MB=12
       - KOMPANION_URL=http://kreative-kompanion:8080   # GPU-03: "Studio runs on" lives in Kompanion
       - KOMPANION_STUDIO_TOKEN=${KOMPANION_STUDIO_TOKEN}
+      # KS-01: images, video, music and SFX run as Kompanion Studio jobs (placement, GPU scheduler,
+      # the user's folder by e-mail); KOMPANION_JOBS=off sends them straight to the GPU PC as before.
+      - KOMPANION_JOBS=${KOMPANION_JOBS:-on}
       - STUDIO_ADMINS=${STUDIO_ADMINS}              # e-mails that may change where the studio runs
       - TZ=Europe/Amsterdam
     volumes:

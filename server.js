@@ -4,6 +4,7 @@ const { build, mergeTags, PRESETS } = require('./lib/graphs');
 const { Comfy } = require('./lib/comfy');
 const { buildVideo } = require('./lib/video');
 const { Gpu } = require('./lib/gpu');
+const { Kompanion, presetType, sizeName, videoFrames } = require('./lib/kompanion');
 const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
@@ -128,6 +129,35 @@ async function finishFromHistory(job, entry) {
   notify(job);
 }
 
+// KS-01: follow a Kompanion run; its outputs become this job's images (image, video) or files (music, sfx).
+async function followKompanion(job) {
+  try {
+    await kompanion.follow(job.email, job.kompanionId, job, j => { if (!j.finished) notify(j); });
+  } catch (e) {
+    job.status = 'error';
+    job.error = e.message;
+    job.finished = true;
+  }
+  if (job.status === 'done') {
+    const outs = job.outputs || [];
+    if (job.kind === 'music' || job.kind === 'sfx') {
+      job.files = outs.map((p, n) => ({ name: path.basename(p), mime: p.endsWith('.wav') ? 'audio/wav' : 'audio/ogg', kompanion: n }));
+    } else {
+      job.images = outs.map((p, n) => ({ filename: path.basename(p), subfolder: '', kompanion: n }));
+    }
+  }
+  notify(job);
+}
+
+// KS-01: stream one of a Kompanion run's files to the browser.
+async function pipeKompanion(res, job, n, downloadName) {
+  const r = await kompanion.file(job.email, job.kompanionId, n);
+  res.setHeader('Content-Type', r.headers.get('content-type') || 'application/octet-stream');
+  res.setHeader('Cache-Control', 'private, max-age=86400');
+  if (downloadName) res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
+  stream.Readable.fromWeb(r.body).pipe(res);
+}
+
 comfy.on('message', async ({ type, data }) => {
   const job = data && jobs.get(data.prompt_id);
   if (!job || job.finished) return;
@@ -171,7 +201,7 @@ comfy.on('preview', (msg) => {
 // 3. Polling fallback every 5 s, in case a websocket event was missed
 setInterval(async () => {
   for (const job of jobs.values()) {
-    if (job.finished) continue;
+    if (job.finished || job.kompanionId) continue;
     try {
       const h = await comfy.history(job.promptId);
       if (h[job.promptId]) await finishFromHistory(job, h[job.promptId]);
@@ -197,10 +227,11 @@ function saveJobs() {
 async function loadJobs() {
   try {
     for (const j of JSON.parse(await fs.readFile(JOBS_FILE, 'utf8'))) {
-      // Anything unfinished when the server stopped is lost on the GPU side
-      if (!j.finished) { j.status = 'error'; j.error = 'The studio restarted while this was waiting; please run it again.'; j.finished = true; }
+      // Anything unfinished when the server stopped is lost on the GPU side (a Kompanion run is followed again)
+      if (!j.finished && !j.kompanionId) { j.status = 'error'; j.error = 'The studio restarted while this was waiting; please run it again.'; j.finished = true; }
       j.position = 0;
       jobs.set(j.promptId, j);
+      if (!j.finished && j.kompanionId) followKompanion(j);
     }
     console.log(`loaded ${jobs.size} jobs`);
   } catch (e) { if (e.code !== 'ENOENT') console.error('loading jobs failed:', e.message); }
@@ -243,6 +274,8 @@ app.get('/api/me', async (req, res) => {
 
 const KOMPANION_URL = process.env.KOMPANION_URL || 'http://kreative-kompanion:8080';
 const KOMPANION_STUDIO_TOKEN = process.env.KOMPANION_STUDIO_TOKEN || '';
+// KS-01: jobs go through Kompanion when it is set up (KOMPANION_JOBS=off: straight to the GPUs as before).
+const kompanion = new Kompanion({ url: process.env.KOMPANION_JOBS === 'off' ? '' : KOMPANION_URL, token: KOMPANION_STUDIO_TOKEN });
 const STUDIO_ADMINS = (process.env.STUDIO_ADMINS || '').split(',').map(u => u.trim().toLowerCase()).filter(Boolean);
 
 function isStudioAdmin(email) {
@@ -332,6 +365,8 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
       return res.status(403).json({ error: 'Rating not allowed for this user.' });
     }
 
+    // KS-01: through Kompanion, except a video from a start image (Kompanion has no start image yet)
+    const viaKompanion = kompanion.enabled && !(preset === 'video' && req.body.startJob);
     let faceTags = '';
     let faceBuffer = null;
     let faceFilename = null;
@@ -348,7 +383,7 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
       const randomHex = crypto.randomBytes(8).toString('hex');
       faceFilename = `${randomHex}${ext}`;
       
-      faceFilename = await comfy.upload(req.file.buffer, faceFilename, subfolder); // LoadImage name
+      if (!viaKompanion) faceFilename = await comfy.upload(req.file.buffer, faceFilename, subfolder); // LoadImage name
       faceBuffer = req.file.buffer; // Keep for OVMS description
     }
 
@@ -418,6 +453,51 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
     if (finalFaceWeight > 1.2) finalFaceWeight = 1.2;
 
     let graph;
+    if (viaKompanion) {
+      const type = presetType(preset);
+      let size;
+      let length;
+      if (preset === 'video') {
+        const [w, h] = String(req.body.size || '1280x704').split('x').map(n => parseInt(n, 10));
+        size = sizeName(w, h);
+        length = videoFrames(Math.min(5, Math.max(1, parseFloat(req.body.seconds) || 3)));
+      } else {
+        size = preset === 'portrait' ? 'tall' : 'wide';
+      }
+      const promptId = crypto.randomUUID();
+      const newJob = {
+        promptId,
+        kind: preset === 'video' ? 'video' : 'image',
+        user: req.userId,
+        email: req.userEmail,
+        preset,
+        prompt,
+        seed: finalSeed,
+        created: Date.now(),
+        status: 'queued',
+        progress: 0,
+        images: [],
+        faceTags,
+        lastPreviewTime: 0
+      };
+      newJob.kompanionId = await kompanion.makeImage(req.userEmail, {
+        type,
+        prompt: faceTags ? `${faceTags}, ${prompt}` : prompt,
+        size,
+        rating: preset === 'video' ? undefined : rating,
+        seed: finalSeed,
+        length,
+        face: req.file ? { buffer: req.file.buffer, mime: req.file.mimetype, name: req.file.originalname } : undefined,
+        faceWeight: req.file ? finalFaceWeight : undefined
+      });
+      jobs.set(promptId, newJob);
+      jobCount++;
+      trimJobs();
+      notify(newJob);
+      followKompanion(newJob);
+      console.log(`[${new Date().toISOString()}] Generate via Kompanion: user=${req.userId}, preset=${preset}, rating=${rating}, run=${newJob.kompanionId}`);
+      return res.json({ promptId, faceTags });
+    }
     if (preset === 'video') {
       // Video: Wan 2.2. An optional start image is one of this user's finished images.
       let start = null;
@@ -514,6 +594,18 @@ app.post('/api/audio', async (req, res) => {
     if (Number.isNaN(seconds)) seconds = kind === 'music' ? 30 : 4;
     seconds = Math.min(max, Math.max(kind === 'music' ? 5 : 1, seconds));
 
+    if (kompanion.enabled) {
+      const kompanionId = await kompanion.makeAudio(req.userEmail, { kind, prompt, lyrics: kind === 'music' ? lyrics : '', seconds });
+      const id = crypto.randomUUID();
+      const job = { promptId: id, kind, user: req.userId, email: req.userEmail, preset: kind, prompt, lyrics: kind === 'music' ? lyrics : undefined,
+        seed, seconds, created: Date.now(), status: 'queued', progress: 0, images: [], files: [], kompanionId };
+      jobs.set(id, job);
+      trimJobs();
+      notify(job);
+      followKompanion(job);
+      console.log(`[${new Date().toISOString()}] Audio via Kompanion: user=${req.userId}, kind=${kind}, seconds=${seconds}, run=${job.kompanionId}`);
+      return res.json({ promptId: id });
+    }
     const id = crypto.randomUUID();
     const job = { promptId: id, kind, user: req.userId, preset: kind, prompt, lyrics: kind === 'music' ? lyrics : undefined,
       seed, seconds, created: Date.now(), status: 'queued', progress: 0, images: [], files: [] };
@@ -553,6 +645,7 @@ app.get('/api/audio-file', async (req, res) => {
     if (!job || job.user !== req.userId) return res.status(404).json({ error: 'not found' });
     const f = (job.files || []).find(x => x.name === req.query.name);
     if (!f) return res.status(404).json({ error: 'not found' });
+    if (job.kompanionId) return pipeKompanion(res, job, f.kompanion, req.query.download ? f.name : '');
     let r;
     try { r = await gpu.fetchFile(job.kind, f.name); } catch { return sendGenerated(res, `audio/${f.name}`, req.query.download); }
     res.setHeader('Content-Type', r.headers.get('content-type') || f.mime);
@@ -634,6 +727,9 @@ app.post('/api/jobs/:id/cancel', async (req, res) => {
       return res.status(404).json({ error: 'Job not found or unauthorized' });
     }
 
+    if (job.kompanionId) {
+      return res.status(409).json({ error: 'This job runs in Kompanion; it cannot be cancelled here yet.' });
+    }
     if (job.status === 'running') {
       await comfy.interrupt();
       job.status = 'cancelled';
@@ -720,6 +816,8 @@ app.get('/api/image', async (req, res) => {
     if (!foundImage) {
       return res.status(404).json({ error: 'Image not found in job' });
     }
+
+    if (job.kompanionId) return pipeKompanion(res, job, foundImage.kompanion, req.query.download ? foundImage.filename : '');
 
     // Stream from ComfyUI
     const imageUrl = `${COMFY_URL}/view?filename=${encodeURIComponent(filename)}&subfolder=${encodeURIComponent(req.query.subfolder || '')}&type=output`;
