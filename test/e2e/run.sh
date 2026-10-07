@@ -1,0 +1,10 @@
+#!/bin/sh
+# Browser test of Kreative Studio: server.js with a stub Kompanion and Playwright in one container.
+# MODS: a copy of the kreative-studio:local image's /app/node_modules (docker cp kreative-studio:/app/node_modules MODS/).
+# PW: a node_modules folder with playwright (Kompanion's web/node_modules works).
+set -eu
+here=$(cd "$(dirname "$0")/../.." && pwd)
+: "${MODS:?set MODS to a copy of /app/node_modules}" "${PW:?set PW to a node_modules with playwright}"
+exec timeout 120 docker run --rm -u 1000:1000 -e HOME=/tmp -e PLAYWRIGHT_MODULE=/pw/node_modules/playwright \
+  -v "$here/server.js:/app/server.js:ro" -v "$here/lib:/app/lib:ro" -v "$here/public:/app/public:ro" -v "$here/test:/app/test:ro" \
+  -v "$MODS:/app/node_modules:ro" -v "$PW:/pw/node_modules:ro" -w /app mcr.microsoft.com/playwright:v1.63.0-noble node "test/e2e/$1.e2e.js"

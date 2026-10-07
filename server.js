@@ -4,7 +4,7 @@ const { build, mergeTags, PRESETS } = require('./lib/graphs');
 const { Comfy } = require('./lib/comfy');
 const { buildVideo } = require('./lib/video');
 const { Gpu } = require('./lib/gpu');
-const { Kompanion, presetType, sizeName, videoFrames, importPayload, runJob } = require('./lib/kompanion');
+const { Kompanion, presetType, sizeName, videoFrames, importPayload, runJob, typeList, presetWarnings } = require('./lib/kompanion');
 const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
@@ -336,7 +336,8 @@ async function studioBlocked() {
 app.get('/api/types', async (req, res) => {
   if (!kompanion.enabled) return res.json({ enabled: false, types: [] });
   try {
-    res.json({ enabled: true, types: await kompanion.types(req.userEmail) });
+    const rows = await kompanion.workflows(req.userEmail);
+    res.json({ enabled: true, types: typeList(rows), warnings: presetWarnings(rows) });
   } catch (err) {
     res.json({ enabled: true, types: [], error: err.message });
   }

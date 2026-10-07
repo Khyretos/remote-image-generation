@@ -6,6 +6,7 @@ let currentUser = null;
 let isAdult = false;
 let currentPreset = 'oc';
 let kTypes = []; // KS-02: Kompanion's own types (GET /api/types)
+let presetWarn = {}; // KS-04: licence warnings of the built-in presets and video, by Kompanion workflow name
 let currentSize = null;
 let uploadedFile = null;
 let eventSource = null;
@@ -48,6 +49,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadUser();
     await loadPresets();
     await loadTypes();
+    showLicenceWarning();
     await loadJobs();
     setupEventSource();
     
@@ -126,6 +128,7 @@ async function loadTypes() {
     const data = await res.json();
     if (data.enabled) generate4Btn.hidden = false;
     kTypes = data.types || [];
+    presetWarn = data.warnings || {};
     const iconMap = { character: '🧍', scene: '🏞️', landscape: '⛰️', sprite: '👾', icon: '🔷' };
     const container = document.querySelector('.preset-toggles');
     if (!container) return;
@@ -185,6 +188,20 @@ function applyPresetOptions() {
     currentSize = null;
     document.getElementById('face-group').hidden = false;
     document.getElementById('rating-group').hidden = false;
+  }
+  showLicenceWarning();
+}
+
+// KS-04: Kompanion's licence warning for the chosen type and for video (they warn, never block).
+const PRESET_WORKFLOW = { oc: 'oc-sheet', portrait: 'vn-portrait', scene: 'vn-scene' };
+function showLicenceWarning() {
+  const t = kType(currentPreset);
+  const text = t ? (t.warning || '') : (presetWarn[PRESET_WORKFLOW[currentPreset]] || '');
+  for (const [id, w] of [['licence-warning', text], ['licence-warning-video', presetWarn.video || '']]) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.textContent = w ? `Licence warning: ${w}` : '';
+    el.hidden = !w;
   }
 }
 

@@ -95,6 +95,9 @@
                     </select>
                 </div>
 
+                <!-- KS-04: Kompanion's licence warning for the chosen type (warns, never blocks) -->
+                <p id="licence-warning" class="licence-warning" hidden></p>
+
                 <!-- Advanced Details -->
                 <details id="advanced-details">
                     <summary>Advanced Options</summary>
@@ -160,6 +163,7 @@
                 </div>
 
                 <!-- Generate Button -->
+                <p id="licence-warning-video" class="licence-warning" hidden></p>
                 <div class="action-area">
                     <button type="submit" id="generate-btn-video" class="primary-btn">Generate Video</button>
                     <div id="error-msg-video" role="alert" class="error-text"></div>

@@ -658,3 +658,8 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
   .studio-target .st-cost { color: var(--mist); }
 }
 #generate-4-btn { margin-left: 0.5rem; }
+
+/* KS-04: licence warnings from Kompanion (they warn, never block). Orange edge, body-colour text. */
+.licence-warning { margin: 0.75rem 0 0; padding: 0.4rem 0.6rem; border-left: 3px solid var(--orange); border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--plum-2); font-size: 0.85rem; overflow-wrap: anywhere; }
+@media (prefers-color-scheme: light) { .licence-warning { border-left-color: var(--orange-ink); } }
