@@ -5,6 +5,8 @@ const API_BASE = '/api';
 let currentUser = null;
 let isAdult = false;
 let currentPreset = 'oc';
+let kTypes = []; // KS-02: Kompanion's own types (GET /api/types)
+let currentSize = null;
 let uploadedFile = null;
 let eventSource = null;
 let reconnectingTimer = null;
@@ -25,6 +27,7 @@ const ratingSelect = document.getElementById('rating-select');
 const advancedDetails = document.getElementById('advanced-details');
 const seedInput = document.getElementById('seed-input');
 const generateBtn = document.getElementById('generate-btn');
+const generate4Btn = document.getElementById('generate-4-btn');
 const errorMsg = document.getElementById('error-msg');
 const jobsList = document.getElementById('jobs-list');
 const reconnectingNotice = document.querySelector('.reconnecting');
@@ -44,6 +47,7 @@ const startImageFilenameInput = document.getElementById('start-image-filename');
 document.addEventListener('DOMContentLoaded', async () => {
     await loadUser();
     await loadPresets();
+    await loadTypes();
     await loadJobs();
     setupEventSource();
     
@@ -54,6 +58,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupTabListeners();
     setupFilterListeners();
 });
+
+function setupPresetListeners() {
+    const container = document.querySelector('.preset-toggles');
+    if (!container) return;
+    
+    container.addEventListener('click', (e) => {
+        const btn = e.target.closest('.preset-btn');
+        if (!btn) return;
+
+        container.querySelectorAll('.preset-btn').forEach(b => {
+            b.classList.remove('active');
+            b.setAttribute('aria-checked', 'false');
+        });
+        btn.classList.add('active');
+        btn.setAttribute('aria-checked', 'true');
+        currentPreset = btn.dataset.preset;
+        applyPresetOptions();
+    });
+}
 
 async function loadUser() {
     try {
@@ -71,9 +94,9 @@ async function loadUser() {
 
 async function loadPresets() {
     const presets = [
-        { id: 'oc', label: 'OC', hint: 'Front, side and back views of your hero' },
-        { id: 'portrait', label: 'Portrait', hint: 'Upper-body character for visual novels' },
-        { id: 'scene', label: 'Scene', hint: 'Wide scene with background' }
+        { id: 'oc', label: 'OC sheet', hint: 'Front, side and back views of your hero' },
+        { id: 'portrait', label: 'VN portrait', hint: 'Upper-body character for visual novels' },
+        { id: 'scene', label: 'VN scene', hint: 'Wide scene with background' }
     ];
     
     presetBtns.forEach(btn => {
@@ -86,15 +109,87 @@ async function loadPresets() {
     });
 }
 
-function setupPresetListeners() {
-    presetBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            presetBtns.forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            currentPreset = btn.dataset.preset;
-        });
-    });
+// KS-02 types start
+function kType(preset) {
+  if (typeof preset !== 'string' || !preset.startsWith('k:')) return null;
+  const id = preset.slice(2);
+  for (const t of kTypes) {
+    if (t.id === id) return t;
+  }
+  return null;
 }
+
+async function loadTypes() {
+  try {
+    const res = await fetch(`${API_BASE}/types`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (data.enabled) generate4Btn.hidden = false;
+    kTypes = data.types || [];
+    const iconMap = { character: '🧍', scene: '🏞️', landscape: '⛰️', sprite: '👾', icon: '🔷' };
+    const container = document.querySelector('.preset-toggles');
+    if (!container) return;
+    for (const t of kTypes) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'preset-btn';
+      btn.dataset.preset = 'k:' + t.id;
+      btn.role = 'radio';
+      btn.ariaChecked = String(false);
+      btn.ariaLabel = `${t.label} - ${t.hint}`;
+      const iconChar = iconMap[t.id] || '✨';
+      btn.innerHTML = `<span class="preset-icon">${iconChar}</span><span class="preset-label"></span><span class="preset-hint"></span>`;
+      const labelSpan = btn.querySelector('.preset-label');
+      const hintSpan = btn.querySelector('.preset-hint');
+      if (labelSpan) labelSpan.textContent = t.label;
+      if (hintSpan) hintSpan.textContent = t.hint;
+      container.appendChild(btn);
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function renderSizes(sizes) {
+  const group = document.getElementById('size-toggles');
+  if (!group) return;
+  group.innerHTML = '';
+  for (const size of sizes) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'size-btn';
+    if (currentSize === size) btn.classList.add('active');
+    btn.role = 'radio';
+    btn.ariaChecked = currentSize === size ? 'true' : 'false';
+    btn.dataset.size = size;
+    btn.textContent = size[0].toUpperCase() + size.slice(1);
+    btn.addEventListener('click', () => {
+      currentSize = size;
+      renderSizes(sizes);
+    });
+    group.appendChild(btn);
+  }
+}
+
+function applyPresetOptions() {
+  const t = kType(currentPreset);
+  if (t) {
+    document.getElementById('size-group').hidden = false;
+    currentSize = t.sizes.includes(currentSize) ? currentSize : t.sizes[0];
+    renderSizes(t.sizes);
+    document.getElementById('face-group').hidden = !t.face;
+    if (!t.face && uploadedFile) removePhoto();
+    document.getElementById('rating-group').hidden = !t.rating;
+  } else {
+    document.getElementById('size-group').hidden = true;
+    currentSize = null;
+    document.getElementById('face-group').hidden = false;
+    document.getElementById('rating-group').hidden = false;
+  }
+}
+
+// KS-02 types end
+
 
 function setupFileUpload() {
     fileUpload.addEventListener('change', handleFileSelect);
@@ -143,48 +238,54 @@ function updateRatingOptions() {
     }
 }
 
+async function submitImage(count) {
+    const prompt = promptInput.value.trim();
+    if (!prompt) {
+        showError("Please enter a prompt.");
+        return;
+    }
+    
+    if (uploadedFile && faceWeightInput.value < 0.3) {
+        showError("Likeness must be at least 0.3 if a photo is provided.");
+        return;
+    }
+
+    generateBtn.disabled = true;
+    generate4Btn.disabled = true;
+    errorMsg.textContent = "";
+
+    const t = kType(currentPreset);
+    const formData = new FormData();
+    formData.append('preset', currentPreset);
+    formData.append('prompt', prompt);
+    if (!t || t.rating) formData.append('rating', ratingSelect.value);
+    formData.append('faceWeight', faceWeightInput.value);
+    
+    if (uploadedFile) formData.append('face', uploadedFile);
+    if (seedInput.value) formData.append('seed', seedInput.value);
+    if (t) formData.append('size', currentSize);
+    if (count === 4) formData.append('count', '4');
+
+    try {
+        const res = await fetch(`${API_BASE}/generate`, { method: 'POST', body: formData });
+        if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.error || 'Generation failed');
+        }
+        const result = await res.json();
+        console.log('Generation started:', result.promptId);
+    } catch (err) {
+        showError(err.message);
+    } finally {
+        generateBtn.disabled = false;
+        generate4Btn.disabled = false;
+    }
+}
+
 function setupFormSubmit() {
     // Image Form
-    generateBtn.addEventListener('click', async (e) => {
-        e.preventDefault();
-        
-        const prompt = promptInput.value.trim();
-        if (!prompt) {
-            showError("Please enter a prompt.");
-            return;
-        }
-        
-        if (uploadedFile && faceWeightInput.value < 0.3) {
-            showError("Likeness must be at least 0.3 if a photo is provided.");
-            return;
-        }
-
-        generateBtn.disabled = true;
-        errorMsg.textContent = "";
-
-        const formData = new FormData();
-        formData.append('preset', currentPreset);
-        formData.append('prompt', prompt);
-        formData.append('rating', ratingSelect.value);
-        formData.append('faceWeight', faceWeightInput.value);
-        
-        if (uploadedFile) formData.append('face', uploadedFile);
-        if (seedInput.value) formData.append('seed', seedInput.value);
-
-        try {
-            const res = await fetch(`${API_BASE}/generate`, { method: 'POST', body: formData });
-            if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.error || 'Generation failed');
-            }
-            const result = await res.json();
-            console.log('Generation started:', result.promptId);
-        } catch (err) {
-            showError(err.message);
-        } finally {
-            generateBtn.disabled = false;
-        }
-    });
+    generateBtn.addEventListener('click', (e) => { e.preventDefault(); submitImage(1); });
+    generate4Btn.addEventListener('click', (e) => { e.preventDefault(); submitImage(4); });
 
     // Video Form
     const videoSecondsRange = document.getElementById('video-seconds');
@@ -650,8 +751,11 @@ function cancelJob(promptId) {
 
 // Helpers
 function getKindLabel(kind) {
+    if (kind === 'image') {
+        const t = kType(currentPreset);
+        return t ? t.label : currentPreset;
+    }
     const map = { 
-        'image': getPresetLabel(currentPreset), 
         'video': 'Video', 
         'music': 'Music', 
         'sfx': 'Sound Effect' 
@@ -660,8 +764,9 @@ function getKindLabel(kind) {
 }
 
 function getPresetLabel(id) {
-    const map = { 'oc': 'OC', 'portrait': 'Portrait', 'scene': 'Scene' };
-    return map[id] || id;
+    const map = { 'oc': 'OC sheet', 'portrait': 'VN portrait', 'scene': 'VN scene' };
+    const t = kType(id);
+    return t ? t.label : (map[id] || id);
 }
 
 function formatPosition(pos) {

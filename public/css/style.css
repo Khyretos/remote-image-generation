@@ -145,6 +145,24 @@ a:hover { color: var(--orange-light); }
 .preset-hint { font-size: 0.75rem; opacity: 0.8; }
 
 .input-group { display: flex; flex-direction: column; gap: 0.5rem; }
+
+/* KS-02: size buttons for Kompanion's types */
+.group-label { font-size: 0.9rem; font-weight: 600; color: var(--muted-dark); }
+@media (prefers-color-scheme: light) { .group-label { color: var(--muted-light); } }
+.size-toggles { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.size-btn {
+    padding: 0.4rem 0.9rem;
+    background-color: transparent;
+    border: 2px solid var(--plum-3);
+    border-radius: var(--radius);
+    cursor: pointer;
+    color: inherit;
+    font: inherit;
+}
+.size-btn:hover { background-color: var(--plum-3); }
+.size-btn.active { background-color: var(--orange-tint); color: var(--plum); border-color: var(--orange); }
+.size-btn:focus-visible, .preset-btn:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+[hidden] { display: none !important; }
 label { font-size: 0.9rem; font-weight: 600; color: var(--muted-dark); }
 @media (prefers-color-scheme: light) { label { color: var(--muted-light); } }
 
@@ -639,3 +657,4 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
   .studio-target button[aria-pressed="true"] { background: var(--white); color: var(--night); }
   .studio-target .st-cost { color: var(--mist); }
 }
+#generate-4-btn { margin-left: 0.5rem; }

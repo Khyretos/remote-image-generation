@@ -35,22 +35,28 @@
                 <div class="preset-group">
                     <label class="sr-only">Select Aspect Ratio</label>
                     <div class="preset-toggles" role="radiogroup" aria-label="Aspect Ratio">
-                        <button type="button" class="preset-btn active" data-preset="oc" role="radio" aria-checked="true" aria-label="OC - Front, side and back views of your hero">
+                        <button type="button" class="preset-btn active" data-preset="oc" role="radio" aria-checked="true" aria-label="OC sheet - Front, side and back views of your hero">
                             <span class="preset-icon">👤</span>
-                            <span class="preset-label">OC</span>
+                            <span class="preset-label">OC sheet</span>
                             <span class="preset-hint">Front, side and back views</span>
                         </button>
-                        <button type="button" class="preset-btn" data-preset="portrait" role="radio" aria-label="Portrait - Upper-body character for visual novels">
+                        <button type="button" class="preset-btn" data-preset="portrait" role="radio" aria-label="VN portrait - Upper-body character for visual novels">
                             <span class="preset-icon">🎨</span>
-                            <span class="preset-label">Portrait</span>
+                            <span class="preset-label">VN portrait</span>
                             <span class="preset-hint">Upper-body character</span>
                         </button>
-                        <button type="button" class="preset-btn" data-preset="scene" role="radio" aria-label="Scene - Wide scene with background">
+                        <button type="button" class="preset-btn" data-preset="scene" role="radio" aria-label="VN scene - Wide scene with background">
                             <span class="preset-icon">🌍</span>
-                            <span class="preset-label">Scene</span>
+                            <span class="preset-label">VN scene</span>
                             <span class="preset-hint">Wide scene with background</span>
                         </button>
                     </div>
+                </div>
+
+                <!-- KS-02: sizes of Kompanion's types -->
+                <div id="size-group" class="input-group" hidden>
+                    <span class="group-label" id="size-label">Size</span>
+                    <div id="size-toggles" class="size-toggles" role="radiogroup" aria-labelledby="size-label"></div>
                 </div>
 
                 <!-- Prompt Input -->
@@ -61,7 +67,7 @@
                 </div>
 
                 <!-- Photo Upload -->
-                <div class="input-group">
+                <div id="face-group" class="input-group">
                     <label for="file-upload" class="drop-zone">
                         <span class="drop-icon">📷</span>
                         <span class="drop-text">Your photo (optional)</span>
@@ -81,7 +87,7 @@
                 </div>
 
                 <!-- Rating Select -->
-                <div class="input-group">
+                <div id="rating-group" class="input-group">
                     <label for="rating-select">Rating</label>
                     <select id="rating-select">
                         <option value="general">General</option>
@@ -101,6 +107,7 @@
                 <!-- Generate Button -->
                 <div class="action-area">
                     <button type="submit" id="generate-btn" class="primary-btn">Generate</button>
+                    <button type="button" id="generate-4-btn" class="secondary-btn" hidden>Make 4</button>
                     <div id="error-msg" role="alert" class="error-text"></div>
                 </div>
             </form>

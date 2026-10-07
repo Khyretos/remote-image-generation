@@ -332,6 +332,16 @@ async function studioBlocked() {
   return '';
 }
 
+// KS-02: Kompanion's own studio types for the type picker (none without Kompanion).
+app.get('/api/types', async (req, res) => {
+  if (!kompanion.enabled) return res.json({ enabled: false, types: [] });
+  try {
+    res.json({ enabled: true, types: await kompanion.types(req.userEmail) });
+  } catch (err) {
+    res.json({ enabled: true, types: [], error: err.message });
+  }
+});
+
 // 2. GET /api/presets
 app.get('/api/presets', async (req, res) => {
   try {
@@ -358,7 +368,8 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
     if (!prompt || prompt.length > 2000) {
       return res.status(400).json({ error: 'Prompt is required and must be under 2000 characters.' });
     }
-    if (!preset || !(PRESETS[preset] || preset === 'video')) {
+    // KS-02: 'k:<type>' is one of Kompanion's own types (GET /api/types).
+    if (!preset || !(PRESETS[preset] || preset === 'video' || (kompanion.enabled && preset.startsWith('k:')))) {
       return res.status(400).json({ error: 'Invalid preset.' });
     }
     if (!isValidRating(rating, req.userEmail)) {
@@ -388,7 +399,8 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
     }
 
     // Step 3a: Describe with OVMS if key exists and face provided
-    if (OVMS_KEY && faceBuffer) {
+    // KS-02: Kompanion describes the photo itself (its face tags come back in the answer).
+    if (OVMS_KEY && faceBuffer && !viaKompanion) {
       try {
         const describePrompt = "Describe this person's appearance as comma-separated Danbooru-style tags, at most 12, lowercase, nothing else. Cover: 1man or 1woman, skin tone (for example dark skin, brown skin, tan skin, pale skin), hair colour, hair length and style, facial hair, glasses, eye colour, build. Do not describe clothing, pose, background or age.";
         
@@ -454,49 +466,47 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
 
     let graph;
     if (viaKompanion) {
-      const type = presetType(preset);
+      const type = preset.startsWith('k:') ? preset.slice(2) : presetType(preset);
       let size;
       let length;
       if (preset === 'video') {
         const [w, h] = String(req.body.size || '1280x704').split('x').map(n => parseInt(n, 10));
         size = sizeName(w, h);
         length = videoFrames(Math.min(5, Math.max(1, parseFloat(req.body.seconds) || 3)));
+      } else if (preset.startsWith('k:')) {
+        size = String(req.body.size || 'square');
       } else {
         size = preset === 'portrait' ? 'tall' : 'wide';
       }
-      const promptId = crypto.randomUUID();
-      const newJob = {
-        promptId,
-        kind: preset === 'video' ? 'video' : 'image',
-        user: req.userId,
-        email: req.userEmail,
-        preset,
-        prompt,
-        seed: finalSeed,
-        created: Date.now(),
-        status: 'queued',
-        progress: 0,
-        images: [],
-        faceTags,
-        lastPreviewTime: 0
-      };
-      newJob.kompanionId = await kompanion.makeImage(req.userEmail, {
-        type,
-        prompt: faceTags ? `${faceTags}, ${prompt}` : prompt,
-        size,
-        rating: preset === 'video' ? undefined : rating,
-        seed: finalSeed,
-        length,
-        face: req.file ? { buffer: req.file.buffer, mime: req.file.mimetype, name: req.file.originalname } : undefined,
-        faceWeight: req.file ? finalFaceWeight : undefined
+      const count = preset !== 'video' && String(req.body.count) === '4' ? 4 : undefined;
+      const made = await kompanion.make(req.userEmail, { type, prompt, size, count, rating: preset === 'video' ? undefined : (preset.startsWith('k:') ? req.body.rating : rating), seed: finalSeed, length, face: req.file ? { buffer: req.file.buffer, mime: req.file.mimetype, name: req.file.originalname } : undefined, faceWeight: req.file ? finalFaceWeight : undefined });
+      faceTags = made.faceTags || '';
+      const promptIds = made.ids.map((kompanionId, n) => {
+        const newJob = {
+          promptId: crypto.randomUUID(),
+          kind: preset === 'video' ? 'video' : 'image',
+          user: req.userId,
+          email: req.userEmail,
+          preset,
+          prompt,
+          seed: finalSeed + n,
+          created: Date.now(),
+          status: 'queued',
+          progress: 0,
+          images: [],
+          faceTags,
+          lastPreviewTime: 0,
+          kompanionId
+        };
+        jobs.set(newJob.promptId, newJob);
+        jobCount++;
+        notify(newJob);
+        followKompanion(newJob);
+        return newJob.promptId;
       });
-      jobs.set(promptId, newJob);
-      jobCount++;
       trimJobs();
-      notify(newJob);
-      followKompanion(newJob);
-      console.log(`[${new Date().toISOString()}] Generate via Kompanion: user=${req.userId}, preset=${preset}, rating=${rating}, run=${newJob.kompanionId}`);
-      return res.json({ promptId, faceTags });
+      console.log(`[${new Date().toISOString()}] Generate via Kompanion: user=${req.userId}, preset=${preset}, rating=${rating}, runs=${made.ids.join(',')}`);
+      return res.json({ promptId: promptIds[0], promptIds, faceTags });
     }
     if (preset === 'video') {
       // Video: Wan 2.2. An optional start image is one of this user's finished images.
