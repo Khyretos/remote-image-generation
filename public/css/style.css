@@ -715,8 +715,8 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
 .round-btn:hover { transform: scale(1.06); border-color: var(--orange); }
 .round-btn:focus-visible { outline: var(--focus-width) solid var(--orange); outline-offset: var(--focus-offset); }
 .round-btn[role="checkbox"] svg { opacity: 0; transition: opacity 150ms ease-out; }
-.round-btn[aria-checked="true"] { border-color: var(--orange); background: rgb(243 148 31 / 0.16); }
-.round-btn[aria-checked="true"] svg { opacity: 1; color: var(--orange); }
+.round-btn[aria-checked="true"] { border-color: var(--orange); background: var(--orange); color: #0c0917; }
+.round-btn[aria-checked="true"] svg { opacity: 1; }
 .round-btn.danger:hover { color: #ffb3bf; border-color: #ffb3bf; }
 .job-card.picked { border-color: var(--orange); }
 .undo-toast { position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 0.75rem; max-width: calc(100% - 2rem); padding: 0.6rem 0.9rem; border-radius: var(--radius); background: var(--plum-2); color: var(--text-primary); border: 1px solid var(--border-color); box-shadow: 0 4px 16px rgb(0 0 0 / 0.3); }
@@ -724,8 +724,7 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
 @media (prefers-color-scheme: light) {
     .round-btn:hover { border-color: var(--orange-ink); }
     .round-btn:focus-visible { outline-color: var(--orange-ink); }
-    .round-btn[aria-checked="true"] { border-color: var(--orange-ink); background: var(--orange-tint); }
-    .round-btn[aria-checked="true"] svg { color: var(--orange-ink); }
+    .round-btn[aria-checked="true"] { border-color: var(--orange-ink); background: var(--orange-ink); color: #ffffff; }
     .round-btn.danger:hover { color: #8f1d30; border-color: #8f1d30; }
     .job-card.picked { border-color: var(--orange-ink); }
 }
