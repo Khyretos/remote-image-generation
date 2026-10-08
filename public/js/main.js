@@ -281,6 +281,8 @@ async function submitImage(count) {
     
     if (uploadedFile) formData.append('face', uploadedFile);
     if (seedInput.value) formData.append('seed', seedInput.value);
+    const negative = document.getElementById('negative-input')?.value.trim();
+    if (negative) formData.append('negative', negative); // STU-N1
     if (t) formData.append('size', currentSize);
     if (count === 4) formData.append('count', '4');
 

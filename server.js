@@ -1,6 +1,7 @@
 const express = require('express');
 const multer = require('multer');
 const { build, mergeTags, PRESETS } = require('./lib/graphs');
+const { cleanNegative } = require('./lib/negative');
 const { Comfy } = require('./lib/comfy');
 const { buildVideo } = require('./lib/video');
 const { Gpu } = require('./lib/gpu');
@@ -364,6 +365,9 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
     const blocked = await studioBlocked();
     if (blocked) return res.status(409).json({ error: blocked });
     const { preset, prompt, rating = 'general', seed, faceWeight = 0.85 } = req.body;
+    // STU-N1: the Leave out words (same rules as Kompanion: 500 characters, adult guard stays).
+    let negative;
+    try { negative = cleanNegative(req.body.negative); } catch (e) { return res.status(400).json({ error: e.message }); }
 
     // Validation
     if (!prompt || prompt.length > 2000) {
@@ -480,7 +484,7 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
         size = preset === 'portrait' ? 'tall' : 'wide';
       }
       const count = preset !== 'video' && String(req.body.count) === '4' ? 4 : undefined;
-      const made = await kompanion.make(req.userEmail, { type, prompt, size, count, rating: preset === 'video' ? undefined : (preset.startsWith('k:') ? req.body.rating : rating), seed: finalSeed, length, face: req.file ? { buffer: req.file.buffer, mime: req.file.mimetype, name: req.file.originalname } : undefined, faceWeight: req.file ? finalFaceWeight : undefined });
+      const made = await kompanion.make(req.userEmail, { type, prompt, size, count, rating: preset === 'video' ? undefined : (preset.startsWith('k:') ? req.body.rating : rating), seed: finalSeed, length, negative: negative || undefined, face: req.file ? { buffer: req.file.buffer, mime: req.file.mimetype, name: req.file.originalname } : undefined, faceWeight: req.file ? finalFaceWeight : undefined });
       faceTags = made.faceTags || '';
       const promptIds = made.ids.map((kompanionId, n) => {
         const newJob = {
@@ -530,7 +534,8 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
         rating,
         face: faceFilename || null,
         faceWeight: finalFaceWeight,
-        faceTags: faceTags
+        faceTags: faceTags,
+        negative
       });
     }
 
