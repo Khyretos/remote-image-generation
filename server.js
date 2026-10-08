@@ -722,10 +722,25 @@ async function syncLibrary(req) {
   }
 
   let runs = [];
+  let mined = false;
   try {
     runs = await kompanion.mine(req.userEmail);
+    mined = true;
   } catch (e) {
     console.warn(`[KS-03] mine: ${e.message}`);
+  }
+
+  // STU-D1: a run deleted in Kompanion leaves this library too (/mine lists at most 200 runs,
+  // so only a shorter list is complete enough to tell).
+  if (mined && runs.length < 200) {
+    const live = new Set(runs.map(r => r.id));
+    for (const [key, job] of jobs) {
+      const runId = kompanionRunId(job);
+      if (job.user === req.userId && FINISHED.has(job.status) && runId && !live.has(runId)) {
+        jobs.delete(key);
+        changed = true;
+      }
+    }
   }
 
   const known = new Set();
@@ -804,6 +819,74 @@ app.post('/api/jobs/:id/cancel', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+// STU-D1: delete finished jobs. A job linked to Kompanion (made there, or imported) deletes its
+// Kompanion run too; a local job's files under GENERATED go as well. A running job stays.
+const FINISHED = new Set(['done', 'error', 'cancelled']);
+function kompanionRunId(job) {
+  return job.kompanionId || (job.imported ? job.promptId : null);
+}
+
+async function deleteJob(req, id) {
+  const job = jobs.get(id);
+  if (!job || job.user !== req.userId) return 'missing';
+  if (!FINISHED.has(job.status)) return 'running';
+  const runId = kompanionRunId(job);
+  if (runId && kompanion.enabled) {
+    try {
+      await kompanion.deleteRun(req.userEmail, runId);
+    } catch (e) {
+      if (!/404|not found/i.test(e.message)) throw e;
+    }
+  }
+  if (!job.kompanionId) {
+    const root = path.resolve(GENERATED);
+    const rels = [
+      ...(job.images || []).map(i => path.join('images', i.subfolder || '', i.filename)),
+      ...(job.files || []).map(f => path.join('audio', f.name))
+    ];
+    for (const rel of rels) {
+      const full = path.resolve(root, rel);
+      if (full.startsWith(root + path.sep)) await fs.unlink(full).catch(() => {});
+    }
+  }
+  jobs.delete(id);
+  return 'deleted';
+}
+
+app.delete('/api/jobs/:id', async (req, res) => {
+  try {
+    const r = await deleteJob(req, req.params.id);
+    if (r === 'missing') return res.status(404).json({ error: 'Job not found or unauthorized' });
+    if (r === 'running') return res.status(409).json({ error: 'This job is still going. Cancel it first, then delete it.' });
+    saveJobs();
+    res.status(204).end();
+  } catch (err) {
+    res.status(502).json({ error: err.message });
+  }
+});
+
+// Several at once: { ids: [...] } and/or { failed: true } for every failed job of this user.
+app.post('/api/jobs/delete', async (req, res) => {
+  const ids = new Set(Array.isArray(req.body?.ids) ? req.body.ids.filter(x => typeof x === 'string') : []);
+  if (req.body?.failed) {
+    for (const job of jobs.values()) if (job.user === req.userId && job.status === 'error') ids.add(job.promptId);
+  }
+  if (ids.size > 500) return res.status(400).json({ error: 'Delete at most 500 jobs at once.' });
+  const deleted = [];
+  const skipped = [];
+  for (const id of ids) {
+    try {
+      if ((await deleteJob(req, id)) === 'deleted') deleted.push(id);
+      else skipped.push(id);
+    } catch (e) {
+      console.warn(`[STU-D1] delete ${id}: ${e.message}`);
+      skipped.push(id);
+    }
+  }
+  if (deleted.length) saveJobs();
+  res.json({ deleted, skipped });
 });
 
 // 7. GET /api/events (Server-Sent Events)

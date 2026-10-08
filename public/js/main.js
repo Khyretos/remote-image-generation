@@ -557,7 +557,130 @@ function setupEventSource() {
 function renderJobs(jobs) {
     jobsList.textContent = '';
     [...jobs].reverse().forEach(renderJobCard);
+    for (const id of pendingDelete?.ids || []) {
+        const card = jobsList.querySelector(`[data-prompt-id="${CSS.escape(id)}"]`);
+        if (card) card.hidden = true;
+    }
+    renderLibraryTools();
 }
+
+// STU-D1: select and delete finished jobs (round icon buttons on each card), a selection bar,
+// "Clear failed", and a 10-second Undo before the real delete.
+const FINISHED_STATES = new Set(['done', 'error', 'cancelled']);
+const picked = new Set();
+let pendingDelete = null;
+
+function headerHtml(job, kindLabel) {
+    const id = escapeHtml(job.promptId);
+    const tools = FINISHED_STATES.has(job.status) ? `<span class="job-tools">
+            <button type="button" class="round-btn" role="checkbox" aria-checked="${picked.has(job.promptId)}" data-act="pick" data-id="${id}" aria-label="Select" title="Select"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>
+            <button type="button" class="round-btn danger" data-act="delete" data-id="${id}" aria-label="Delete" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
+        </span>` : '';
+    return `<span class="kind-badge ${job.kind}">${kindLabel}</span>
+        <span class="job-head-right"><span>${getRelativeTime(job.created)}</span>${tools}</span>`;
+}
+
+function visibleCards() {
+    return [...jobsList.querySelectorAll('.job-card')].filter(c => !c.hidden);
+}
+
+function renderLibraryTools() {
+    const bar = document.getElementById('jobs-tools');
+    if (!bar) return;
+    for (const id of [...picked]) if (!visibleCards().some(c => c.dataset.promptId === id)) picked.delete(id);
+    const failed = visibleCards().filter(c => c.dataset.status === 'error').length;
+    if (picked.size) {
+        bar.innerHTML = `<span aria-live="polite">${picked.size} selected</span>
+            <button type="button" class="secondary-btn" data-act="delete-picked">Delete ${picked.size}</button>
+            <button type="button" class="secondary-btn" data-act="pick-clear">Cancel</button>`;
+    } else if (failed) {
+        bar.innerHTML = `<button type="button" class="secondary-btn" data-act="clear-failed">Clear failed (${failed})</button>`;
+    } else {
+        bar.innerHTML = '';
+    }
+}
+
+function deleteLater(ids) {
+    if (!ids.length) return;
+    flushDelete();
+    for (const id of ids) {
+        const card = jobsList.querySelector(`[data-prompt-id="${CSS.escape(id)}"]`);
+        if (card) card.hidden = true;
+        picked.delete(id);
+    }
+    syncPicks();
+    const toast = document.createElement('div');
+    toast.className = 'undo-toast';
+    toast.setAttribute('role', 'status');
+    toast.innerHTML = `<span>${ids.length === 1 ? 'Deleted.' : `${ids.length} deleted.`}</span><button type="button" class="secondary-btn">Undo</button>`;
+    toast.querySelector('button').addEventListener('click', () => {
+        if (pendingDelete?.toast !== toast) return;
+        clearTimeout(pendingDelete.timer);
+        pendingDelete = null;
+        toast.remove();
+        for (const id of ids) {
+            const card = jobsList.querySelector(`[data-prompt-id="${CSS.escape(id)}"]`);
+            if (card) card.hidden = false;
+        }
+        renderLibraryTools();
+    });
+    document.body.append(toast);
+    pendingDelete = { ids, toast, timer: setTimeout(flushDelete, 10000) };
+}
+
+function flushDelete() {
+    const p = pendingDelete;
+    if (!p) return;
+    pendingDelete = null;
+    clearTimeout(p.timer);
+    p.toast.remove();
+    fetch(`${API_BASE}/jobs/delete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: p.ids }), keepalive: true })
+        .then(async res => {
+            if (!res.ok) throw new Error('Delete failed');
+            const r = await res.json();
+            for (const id of r.deleted) jobsList.querySelector(`[data-prompt-id="${CSS.escape(id)}"]`)?.remove();
+            for (const id of r.skipped) {
+                const card = jobsList.querySelector(`[data-prompt-id="${CSS.escape(id)}"]`);
+                if (card) card.hidden = false;
+            }
+            if (r.skipped.length) alert(`${r.skipped.length} could not be deleted: still being made, or Kompanion did not answer.`);
+            renderLibraryTools();
+        })
+        .catch(err => {
+            for (const id of p.ids) {
+                const card = jobsList.querySelector(`[data-prompt-id="${CSS.escape(id)}"]`);
+                if (card) card.hidden = false;
+            }
+            renderLibraryTools();
+            alert(err.message);
+        });
+}
+window.addEventListener('pagehide', flushDelete);
+
+function syncPicks() {
+    for (const b of jobsList.querySelectorAll('[data-act="pick"]')) b.setAttribute('aria-checked', String(picked.has(b.dataset.id)));
+    for (const c of jobsList.querySelectorAll('.job-card')) c.classList.toggle('picked', picked.has(c.dataset.promptId));
+    renderLibraryTools();
+}
+
+document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    const act = el.dataset.act;
+    if (act === 'pick') {
+        if (picked.has(el.dataset.id)) picked.delete(el.dataset.id); else picked.add(el.dataset.id);
+        syncPicks();
+    } else if (act === 'delete') {
+        deleteLater([el.dataset.id]);
+    } else if (act === 'delete-picked') {
+        deleteLater([...picked]);
+    } else if (act === 'pick-clear') {
+        picked.clear();
+        syncPicks();
+    } else if (act === 'clear-failed') {
+        deleteLater(visibleCards().filter(c => c.dataset.status === 'error').map(c => c.dataset.promptId));
+    }
+});
 
 async function loadJobs() {
     try {
@@ -640,11 +763,9 @@ function renderJobCard(job) {
         animateBtnHtml = `<button type="button" class="animate-btn" onclick="animateImage('${job.promptId}', '${job.images[0].filename}')">Animate</button>`;
     }
 
+    card.dataset.status = job.status;
     card.innerHTML = `
-        <div class="job-header">
-            <span class="kind-badge ${job.kind}">${kindLabel}</span>
-            <span>${getRelativeTime(job.created)}</span>
-        </div>
+        <div class="job-header">${headerHtml(job, kindLabel)}</div>
         <div class="job-prompt">${escapeHtml(job.prompt.length > 120 ? job.prompt.slice(0, 120) + '…' : job.prompt)}</div>
         <div class="status-line">
             <span class="job-status ${statusClass}">${escapeHtml(statusText(job))}</span>
@@ -671,11 +792,10 @@ function updateCardContent(card, job) {
     // Update Header
     const header = card.querySelector('.job-header');
     if (header) {
-        header.innerHTML = `
-            <span class="kind-badge ${job.kind}">${kindLabel}</span>
-            <span>${getRelativeTime(job.created)}</span>
-        `;
+        header.innerHTML = headerHtml(job, kindLabel);
     }
+    card.dataset.status = job.status;
+    renderLibraryTools();
 
     // Update Images
     const imagesDiv = card.querySelector('.job-images');

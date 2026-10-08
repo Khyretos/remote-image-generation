@@ -22,7 +22,7 @@ services:
       - TZ=Europe/Amsterdam
     volumes:
       - ./data:/data                              # jobs.json (the library survives restarts)
-      - /media/Generated:/generated:ro            # finished files after the GPU PC's mover
+      - /media/Generated:/generated               # finished files after the GPU PC's mover; writable for STU-D1 deletes
     mem_limit: 512m
     networks:
       - outside
