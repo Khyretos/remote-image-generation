@@ -24,9 +24,9 @@ test('the sheet gives prompt, face prompt, background, rating and seed', () => {
   assert.deepStrictEqual(h.params, { shot: 'headshot', face_prompt: '1boy, moustache', background: 'starry' });
   assert.strictEqual(h.rating, 'sensitive');
   assert.strictEqual(h.seed, 300);
-  const c = refineRequest({ action: 'cowboy', prompt: ' a knight ', facePrompt: ' grey beard ', background: 'white', rating: 'general', seed: '12', likeness: '0.5', face_likeness: '0.9' }, { ...none, sheet });
+  const c = refineRequest({ action: 'cowboy', prompt: ' a knight ', facePrompt: ' grey beard ', background: 'white', rating: 'general', seed: '12', likeness: '0.5', face_likeness: '0.9' }, { ...none, sheet }); // face_likeness is no setting: dropped
   assert.strictEqual(c.prompt, 'a knight');
-  assert.deepStrictEqual(c.params, { shot: 'cowboy', face_prompt: 'grey beard', background: 'white', likeness: 0.5, face_likeness: 0.9 });
+  assert.deepStrictEqual(c.params, { shot: 'cowboy', face_prompt: 'grey beard', background: 'white', likeness: 0.5 });
   assert.strictEqual(c.rating, 'general');
   assert.strictEqual(c.seed, undefined); // the form's own seed: the route reads it
 });
