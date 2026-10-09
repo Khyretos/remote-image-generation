@@ -492,11 +492,16 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
         if (facePrompt.length > 500) return res.status(400).json({ error: 'Keep the face description under 500 characters.' });
         const background = ['white', 'starry'].includes(req.body.background) ? req.body.background : 'white';
         params = { face_prompt: facePrompt, background };
+        // STU-C3: a helmet description makes a pair (helmet on, face visible) in Kompanion
+        const helmet = String(req.body.helmet || '').trim();
+        if (helmet.length > 300) return res.status(400).json({ error: 'Keep the helmet description under 300 characters.' });
+        if (helmet) params.helmet_desc = helmet;
       }
       const sentRating = preset === 'video' ? undefined : (preset.startsWith('k:') ? req.body.rating : rating);
       const made = await kompanion.make(req.userEmail, { type, prompt, size, count, rating: sentRating, seed: finalSeed, length, negative: negative || undefined, params, face: req.file ? { buffer: req.file.buffer, mime: req.file.mimetype, name: req.file.originalname } : undefined, faceWeight: req.file ? finalFaceWeight : undefined });
       faceTags = made.faceTags || '';
       const promptIds = made.ids.map((kompanionId, n) => {
+        const pair = made.pairs?.[n] || undefined;
         const newJob = {
           promptId: crypto.randomUUID(),
           kind: preset === 'video' ? 'video' : 'image',
@@ -504,9 +509,11 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
           email: req.userEmail,
           preset,
           prompt,
-          seed: finalSeed + n,
+          seed: finalSeed + (pair ? Math.floor(n / 2) : n), // STU-C3: both sides of a pair share a seed
           rating: sentRating, // STU-C2: a sheet's shots reuse its rating and extras
           params,
+          helmet: made.helmet?.[n] || undefined,
+          pair,
           created: Date.now(),
           status: 'queued',
           progress: 0,
@@ -632,10 +639,10 @@ app.post('/api/refine', refineUpload.fields([{ name: 'source', maxCount: 1 }, { 
     const pic = (f) => (f && f[0] ? { buffer: f[0].buffer, mime: f[0].mimetype, name: f[0].originalname || 'picture.png' } : undefined);
     const mask = pic(files.mask);
     const face = pic(files.face);
-    let source = pic(files.source);
+    const upload = pic(files.source);
     let src = null;
     let img = null;
-    if (!source && req.body.sourceJob) {
+    if (!upload && req.body.sourceJob) {
       src = jobs.get(req.body.sourceJob);
       img = src && src.user === req.userId && (src.images || []).find(i => i.filename === req.body.sourceFile);
       if (!img) return res.status(404).json({ error: 'That picture is not in your library.' });
@@ -645,43 +652,60 @@ app.post('/api/refine', refineUpload.fields([{ name: 'source', maxCount: 1 }, { 
     let r;
     try { r = refineRequest(req.body, { hasMask: Boolean(mask), hasFace: Boolean(face), sheet }); } catch (e) { return res.status(400).json({ error: e.message }); }
     if (r.rating && !isValidRating(r.rating, req.userEmail)) return res.status(403).json({ error: 'Rating not allowed for this user.' });
-    let refineOf = null;
-    if (src) {
-      source = await jobPicture(src, img);
-      refineOf = src.promptId;
-    }
-    if (!source) return res.status(400).json({ error: 'Pick a picture to refine.' });
-    if ([source, mask, face].some(p => p && !PICTURE_TYPES.includes(p.mime))) return res.status(400).json({ error: 'The picture must be a PNG, JPEG or WebP.' });
-    let seed = parseInt(req.body.seed, 10);
-    if (Number.isNaN(seed) || seed < 0) seed = r.seed ?? crypto.randomInt(0, 2 ** 31);
+    if ([mask, face].some(p => p && !PICTURE_TYPES.includes(p.mime))) return res.status(400).json({ error: 'The picture must be a PNG, JPEG or WebP.' });
     let faceWeight = parseFloat(req.body.faceWeight);
     if (Number.isNaN(faceWeight)) faceWeight = 0.85;
     faceWeight = Math.min(1.2, Math.max(0, faceWeight));
-    const made = await kompanion.make(req.userEmail, { type: r.type, prompt: r.prompt, size: r.size, rating: r.rating, seed, params: r.params, source, mask, face, faceWeight: face ? faceWeight : undefined });
-    const job = {
-      promptId: crypto.randomUUID(),
-      kind: 'image',
-      user: req.userId,
-      email: req.userEmail,
-      preset: `refine:${req.body.action}`,
-      prompt: r.prompt,
-      refineOf,
-      seed,
-      created: Date.now(),
-      status: 'queued',
-      progress: 0,
-      images: [],
-      faceTags: made.faceTags || '',
-      lastPreviewTime: 0,
-      kompanionId: made.ids[0]
-    };
-    jobs.set(job.promptId, job);
-    jobCount++;
-    notify(job);
-    followKompanion(job);
+    // STU-C3: a shot of one side of a helmet pair is made for both sides (one new pair id), each from its own sheet.
+    const runs = [{ src, img, r, helmet: undefined, pair: undefined }];
+    if (sheet && r.params.shot && src.pair && src.helmet && src.params?.helmet_desc) {
+      const partner = [...jobs.values()].find(j => j.pair === src.pair && j.promptId !== src.promptId && j.user === req.userId && j.status === 'done' && j.images?.length);
+      const shotPair = crypto.randomUUID();
+      runs.length = 0;
+      for (const s of [src, partner].filter(Boolean)) {
+        const rs = refineRequest(req.body, { hasMask: false, hasFace: false, sheet: { prompt: s.prompt, seed: s.seed, rating: s.rating, params: s.params } });
+        rs.params.helmet_desc = s.params.helmet_desc;
+        rs.params.helmet = s.helmet;
+        rs.params.pair = shotPair;
+        runs.push({ src: s, img: s === src ? img : s.images[0], r: rs, helmet: s.helmet, pair: shotPair });
+      }
+    }
+    const ids = [];
+    for (const run of runs) {
+      let source = run.src ? await jobPicture(run.src, run.img) : upload;
+      if (!source) return res.status(400).json({ error: 'Pick a picture to refine.' });
+      if (!PICTURE_TYPES.includes(source.mime)) return res.status(400).json({ error: 'The picture must be a PNG, JPEG or WebP.' });
+      let seed = parseInt(req.body.seed, 10);
+      if (Number.isNaN(seed) || seed < 0) seed = run.r.seed ?? crypto.randomInt(0, 2 ** 31);
+      const made = await kompanion.make(req.userEmail, { type: run.r.type, prompt: run.r.prompt, size: run.r.size, rating: run.r.rating, seed, params: run.r.params, source, mask, face, faceWeight: face ? faceWeight : undefined });
+      const job = {
+        promptId: crypto.randomUUID(),
+        kind: 'image',
+        user: req.userId,
+        email: req.userEmail,
+        preset: `refine:${req.body.action}`,
+        prompt: run.r.prompt,
+        refineOf: run.src ? run.src.promptId : null,
+        seed,
+        helmet: run.helmet,
+        pair: run.pair,
+        created: Date.now(),
+        status: 'queued',
+        progress: 0,
+        images: [],
+        faceTags: made.faceTags || '',
+        lastPreviewTime: 0,
+        kompanionId: made.ids[0]
+      };
+      jobs.set(job.promptId, job);
+      jobCount++;
+      notify(job);
+      followKompanion(job);
+      ids.push(job.promptId);
+      console.log(`[${new Date().toISOString()}] Refine via Kompanion: user=${req.userId}, step=${req.body.action}, run=${made.ids[0]}${run.helmet ? `, helmet ${run.helmet}` : ''}`);
+    }
     trimJobs();
-    console.log(`[${new Date().toISOString()}] Refine via Kompanion: user=${req.userId}, step=${req.body.action}, run=${made.ids[0]}`);
-    res.json({ promptId: job.promptId });
+    res.json({ promptId: ids[0], promptIds: ids });
   } catch (err) {
     console.error('Refine error:', err.message);
     res.status(500).json({ error: err.message });

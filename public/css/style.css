@@ -223,6 +223,20 @@ output { font-weight: 600; color: var(--accent); margin-left: 6px; }
 .sheet-extras { display: grid; gap: 14px; padding: 12px; border-radius: var(--radius); background: var(--surface-2); }
 .sheet-extras .size-btn { background: var(--input-bg); }
 .sheet-extras .size-btn.active { background: var(--active-bg); }
+/* STU-C3: "Has a helmet" opens the helmet description; a helmet pair's card shows one side */
+.helmet-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; color: var(--text); }
+.helmet-group > summary::-webkit-details-marker { display: none; }
+.helmet-group > summary::before {
+    content: ""; width: 7px; height: 7px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent);
+    transform: rotate(-45deg); transition: transform var(--ease);
+}
+.helmet-group[open] > summary::before { transform: rotate(45deg); }
+.helmet-group[open] { display: grid; gap: 6px; }
+.job-card.pair-away { display: none; }
+.pair-seg { display: inline-flex; flex: none; gap: 2px; padding: 2px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+.pair-seg button { font: inherit; font-size: 12px; font-weight: 600; padding: 3px 9px; border: 0; border-radius: 999px; cursor: pointer; color: var(--text-2); background: transparent; }
+.pair-seg button[aria-pressed="true"] { background: var(--active-bg); color: var(--active-text); }
+.pair-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* advanced */
 .advanced { border-top: 1px solid var(--border); padding-top: 4px; }
