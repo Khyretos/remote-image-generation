@@ -11,14 +11,21 @@
         chibi: { label: 'Chibi version', short: 'Chibi', hint: 'The same outfit and colours with chibi proportions. Works best on one view.', prompt: 'Describe the character (optional)', placeholder: '1boy, moustache, white suit, purple tie, headphones',
             amount: { name: 'likeness', label: 'Likeness', min: 0, max: 1, step: 0.05, value: 0.6 }, rating: 'chibi' },
         parts: { label: 'Split into parts', short: 'Parts', hint: 'Transparent layers for an avatar: the whole cut-out, the head and the body. Works best on one view.', prompt: null,
-            amount: { name: 'head', label: 'Head margin', min: 0, max: 400, step: 10, value: 60, unit: ' px' } }
+            amount: { name: 'head', label: 'Head margin', min: 0, max: 400, step: 10, value: 60, unit: ' px' } },
+        // STU-C2: a shot of a sheet's character; for your own sheets the prompt, seed and face details come from the sheet
+        headshot: { label: 'Headshot', short: 'Headshot', hint: 'Neck up, with the same face, hair and outfit as the sheet. Works on your OC sheets; for an upload, describe the character.', prompt: 'Describe the character (optional for your sheets)', placeholder: '1boy, moustache, white suit, purple tie, headphones',
+            amount: { name: 'likeness', label: 'Outfit likeness', min: 0, max: 1, step: 0.05, value: 0.6 }, rating: true },
+        cowboy: { label: 'Cowboy shot', short: 'Cowboy', hint: 'From the thighs up, with the same face, hair and outfit as the sheet. Works on your OC sheets; for an upload, describe the character.', prompt: 'Describe the character (optional for your sheets)', placeholder: '1boy, moustache, white suit, purple tie, headphones',
+            amount: { name: 'likeness', label: 'Outfit likeness', min: 0, max: 1, step: 0.05, value: 0.6 }, rating: true }
     };
     const ICONS = {
         '4k': '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
         change: '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.4-1.3-1.6-1.3-2.9 0-1 .8-1.5 1.8-1.5H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
         repaint: '<path d="M18 3l3 3-9 9-4 1 1-4z"/><path d="M4 21c2 0 3-1 3-3"/>',
         chibi: '<circle cx="12" cy="9" r="6"/><path d="M8 21v-2a4 4 0 0 1 8 0v2"/>',
-        parts: '<rect x="8" y="2" width="8" height="7" rx="2"/><rect x="6" y="11" width="12" height="11" rx="2"/>'
+        parts: '<rect x="8" y="2" width="8" height="7" rx="2"/><rect x="6" y="11" width="12" height="11" rx="2"/>',
+        headshot: '<circle cx="12" cy="9" r="4"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/>',
+        cowboy: '<circle cx="12" cy="5" r="2.5"/><path d="M8 21v-9a4 4 0 0 1 8 0v9M8 14h8"/>'
     };
     window.refineLabel = (step) => (STEPS[step] ? STEPS[step].short : 'Refined'); // short: it sits in a card badge
 
