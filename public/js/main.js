@@ -315,6 +315,8 @@ async function submitImage(count) {
     if (isSheet()) {
         formData.append('facePrompt', document.getElementById('face-prompt-input').value.trim());
         formData.append('background', sheetBackground);
+        const helmet = document.getElementById('helmet-input').value.trim();
+        if (document.getElementById('helmet-group').open && helmet) formData.append('helmet', helmet); // STU-C3
     }
     if (count === 4) formData.append('count', '4');
 
@@ -587,11 +589,30 @@ function setupEventSource() {
     });
 }
 
+// STU-C3: a helmet pair (two cards with one pair id) shows one side at a time: "on" (helmet) or "off" (face).
+const pairSide = new Map();
+function pairToggleHtml(job) {
+    if (!job.pair || !job.helmet) return '';
+    const side = pairSide.get(job.pair) || 'on';
+    const p = escapeHtml(job.pair);
+    return `<span class="pair-seg" role="group" aria-label="Helmet"><button type="button" data-act="pair-side" data-pair="${p}" data-side="on" aria-pressed="${side === 'on'}">Helmet on</button><button type="button" data-act="pair-side" data-pair="${p}" data-side="off" aria-pressed="${side === 'off'}">Face</button></span>`;
+}
+function syncPairs() {
+    const cards = [...jobsList.querySelectorAll('.job-card[data-pair]')];
+    for (const card of cards) {
+        const both = cards.filter(c => c.dataset.pair === card.dataset.pair).length > 1;
+        const side = pairSide.get(card.dataset.pair) || 'on';
+        card.classList.toggle('pair-away', both && card.dataset.helmet !== side);
+        card.querySelectorAll('[data-act="pair-side"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.side === side)));
+    }
+}
+
 // Job Rendering
 function renderJobs(jobs) {
     jobsById = new Map(jobs.map(j => [j.promptId, j]));
     jobsList.textContent = '';
     [...jobs].reverse().forEach(renderJobCard);
+    syncPairs();
     for (const id of pendingDelete?.ids || []) {
         const card = jobsList.querySelector(`[data-prompt-id="${CSS.escape(id)}"]`);
         if (card) card.hidden = true;
@@ -611,7 +632,7 @@ function headerHtml(job, kindLabel) {
             <button type="button" class="round-btn" role="checkbox" aria-checked="${picked.has(job.promptId)}" data-act="pick" data-id="${id}" aria-label="Select" title="Select"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>
             <button type="button" class="round-btn danger" data-act="delete" data-id="${id}" aria-label="Delete" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
         </span>` : '';
-    return `<span class="kind-badge ${job.kind}">${kindLabel}</span>
+    return `<span class="kind-badge ${job.kind}">${kindLabel}</span>${pairToggleHtml(job)}
         <span class="job-head-right"><span>${getRelativeTime(job.created)}</span>${tools}</span>`;
 }
 
@@ -714,6 +735,9 @@ document.addEventListener('click', (e) => {
         syncPicks();
     } else if (act === 'cancel') {
         cancelJob(el.dataset.id);
+    } else if (act === 'pair-side') {
+        pairSide.set(el.dataset.pair, el.dataset.side === 'off' ? 'off' : 'on');
+        syncPairs();
     } else if (act === 'headshot' || act === 'cowboy') {
         makeShot(el);
     } else if (act === 'animate') {
@@ -861,12 +885,15 @@ function renderJobCard(job) {
     card.dataset.kind = job.kind;
     card.dataset.status = job.status;
     card.dataset.seed = job.seed ?? '';
+    if (job.pair && job.helmet) { card.dataset.pair = job.pair; card.dataset.helmet = job.helmet; }
     card.innerHTML = cardInner(job);
     jobsList.prepend(card);
+    syncPairs();
 }
 
 function updateCardContent(card, job) {
     card.dataset.status = job.status;
+    if (job.pair && job.helmet) { card.dataset.pair = job.pair; card.dataset.helmet = job.helmet; }
     card.dataset.seed = job.seed ?? '';
     const playing = [...card.querySelectorAll('audio, video')].some(m => !m.paused);
     if (playing) return;
@@ -880,6 +907,7 @@ function updateCardContent(card, job) {
     card.innerHTML = cardInner(job);
     if (picked.has(job.promptId)) card.classList.add('picked');
     renderLibraryTools();
+    syncPairs();
 }
 
 function updatePreview(promptId, url) {

@@ -72,6 +72,13 @@
                         <input type="text" id="face-prompt-input" maxlength="500" placeholder="1boy, male focus, moustache, purple eyes, headphones">
                         <p class="field-hint">The face pass paints only these, so put what must survive first.</p>
                     </div>
+                    <!-- STU-C3: a helmeted character comes as a pair (helmet on, face visible) with one seed -->
+                    <details class="input-group helmet-group" id="helmet-group">
+                        <summary>Has a helmet</summary>
+                        <label for="helmet-input">What does the helmet look like?</label>
+                        <input type="text" id="helmet-input" maxlength="300" placeholder="hooded helmet with glowing yellow eyes">
+                        <p class="field-hint">Makes two versions with the same seed: helmet on, and without it so the face shows. Headshots and cowboy shots follow both.</p>
+                    </details>
                     <div class="input-group">
                         <span class="group-label" id="bg-label">Background</span>
                         <div class="size-toggles" role="radiogroup" aria-labelledby="bg-label">
