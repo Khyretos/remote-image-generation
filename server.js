@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const { build, mergeTags, PRESETS } = require('./lib/graphs');
 const { cleanNegative } = require('./lib/negative');
+const { refineRequest } = require('./lib/refine');
 const { Comfy } = require('./lib/comfy');
 const { buildVideo } = require('./lib/video');
 const { Gpu } = require('./lib/gpu');
@@ -484,7 +485,15 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
         size = preset === 'portrait' ? 'tall' : 'wide';
       }
       const count = preset !== 'video' && String(req.body.count) === '4' ? 4 : undefined;
-      const made = await kompanion.make(req.userEmail, { type, prompt, size, count, rating: preset === 'video' ? undefined : (preset.startsWith('k:') ? req.body.rating : rating), seed: finalSeed, length, negative: negative || undefined, face: req.file ? { buffer: req.file.buffer, mime: req.file.mimetype, name: req.file.originalname } : undefined, faceWeight: req.file ? finalFaceWeight : undefined });
+      // STU-R2: the OC sheet's own face-fix prompt and background
+      let params;
+      if (type === 'oc-sheet') {
+        const facePrompt = String(req.body.facePrompt || '').trim();
+        if (facePrompt.length > 500) return res.status(400).json({ error: 'Keep the face description under 500 characters.' });
+        const background = ['white', 'starry'].includes(req.body.background) ? req.body.background : 'white';
+        params = { face_prompt: facePrompt, background };
+      }
+      const made = await kompanion.make(req.userEmail, { type, prompt, size, count, rating: preset === 'video' ? undefined : (preset.startsWith('k:') ? req.body.rating : rating), seed: finalSeed, length, negative: negative || undefined, params, face: req.file ? { buffer: req.file.buffer, mime: req.file.mimetype, name: req.file.originalname } : undefined, faceWeight: req.file ? finalFaceWeight : undefined });
       faceTags = made.faceTags || '';
       const promptIds = made.ids.map((kompanionId, n) => {
         const newJob = {
@@ -590,6 +599,82 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
 
   } catch (err) {
     console.error('Generate error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// STU-R2: refine a picture again and again (4K, recolour, repaint, chibi, parts) through Kompanion's
+// refine-* types: one of this user's finished images (sourceJob + sourceFile) or an uploaded one.
+const refineUpload = multer({ storage, limits: { fileSize: 40 * 1024 * 1024 } });
+const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+
+async function jobPicture(job, img) {
+  if (job.kompanionId) {
+    const r = await kompanion.file(job.email, job.kompanionId, img.kompanion);
+    return { buffer: Buffer.from(await r.arrayBuffer()), mime: (r.headers.get('content-type') || 'image/png').split(';')[0], name: img.filename };
+  }
+  const r = await fetch(`${COMFY_URL}/view?filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder || '')}&type=output`, { signal: AbortSignal.timeout(60000) }).catch(() => null);
+  if (r && r.ok) return { buffer: Buffer.from(await r.arrayBuffer()), mime: (r.headers.get('content-type') || 'image/png').split(';')[0], name: img.filename };
+  const full = path.resolve(GENERATED, 'images', img.subfolder || '', img.filename);
+  if (!full.startsWith(path.resolve(GENERATED) + path.sep)) throw new Error('bad path');
+  return { buffer: await fs.readFile(full), mime: img.filename.endsWith('.png') ? 'image/png' : 'image/jpeg', name: img.filename };
+}
+
+app.post('/api/refine', refineUpload.fields([{ name: 'source', maxCount: 1 }, { name: 'mask', maxCount: 1 }, { name: 'face', maxCount: 1 }]), async (req, res) => {
+  try {
+    if (!kompanion.enabled) return res.status(503).json({ error: 'Refine runs through Kompanion, which is off here.' });
+    const blocked = await studioBlocked();
+    if (blocked) return res.status(409).json({ error: blocked });
+    const files = req.files || {};
+    const pic = (f) => (f && f[0] ? { buffer: f[0].buffer, mime: f[0].mimetype, name: f[0].originalname || 'picture.png' } : undefined);
+    const mask = pic(files.mask);
+    const face = pic(files.face);
+    let r;
+    try { r = refineRequest(req.body, { hasMask: Boolean(mask), hasFace: Boolean(face) }); } catch (e) { return res.status(400).json({ error: e.message }); }
+    if (r.rating && !isValidRating(r.rating, req.userEmail)) return res.status(403).json({ error: 'Rating not allowed for this user.' });
+    let source = pic(files.source);
+    let refineOf = null;
+    if (!source && req.body.sourceJob) {
+      const src = jobs.get(req.body.sourceJob);
+      const img = src && src.user === req.userId && (src.images || []).find(i => i.filename === req.body.sourceFile);
+      if (!img) return res.status(404).json({ error: 'That picture is not in your library.' });
+      source = await jobPicture(src, img);
+      refineOf = src.promptId;
+    }
+    if (!source) return res.status(400).json({ error: 'Pick a picture to refine.' });
+    if ([source, mask, face].some(p => p && !PICTURE_TYPES.includes(p.mime))) return res.status(400).json({ error: 'The picture must be a PNG, JPEG or WebP.' });
+    let seed = parseInt(req.body.seed, 10);
+    if (Number.isNaN(seed) || seed < 0) seed = crypto.randomInt(0, 2 ** 31);
+    let faceWeight = parseFloat(req.body.faceWeight);
+    if (Number.isNaN(faceWeight)) faceWeight = 0.85;
+    faceWeight = Math.min(1.2, Math.max(0, faceWeight));
+    const made = await kompanion.make(req.userEmail, { type: r.type, prompt: r.prompt, size: 'square', rating: r.rating, seed, params: r.params, source, mask, face, faceWeight: face ? faceWeight : undefined });
+    const job = {
+      promptId: crypto.randomUUID(),
+      kind: 'image',
+      user: req.userId,
+      email: req.userEmail,
+      preset: `refine:${req.body.action}`,
+      prompt: r.prompt,
+      refineOf,
+      seed,
+      created: Date.now(),
+      status: 'queued',
+      progress: 0,
+      images: [],
+      faceTags: made.faceTags || '',
+      lastPreviewTime: 0,
+      kompanionId: made.ids[0]
+    };
+    jobs.set(job.promptId, job);
+    jobCount++;
+    notify(job);
+    followKompanion(job);
+    trimJobs();
+    console.log(`[${new Date().toISOString()}] Refine via Kompanion: user=${req.userId}, step=${req.body.action}, run=${made.ids[0]}`);
+    res.json({ promptId: job.promptId });
+  } catch (err) {
+    console.error('Refine error:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
