@@ -589,6 +589,7 @@ function setupEventSource() {
 
 // Job Rendering
 function renderJobs(jobs) {
+    jobsById = new Map(jobs.map(j => [j.promptId, j]));
     jobsList.textContent = '';
     [...jobs].reverse().forEach(renderJobCard);
     for (const id of pendingDelete?.ids || []) {
@@ -713,6 +714,8 @@ document.addEventListener('click', (e) => {
         syncPicks();
     } else if (act === 'cancel') {
         cancelJob(el.dataset.id);
+    } else if (act === 'headshot' || act === 'cowboy') {
+        makeShot(el);
     } else if (act === 'animate') {
         animateImage(el.dataset.id, el.dataset.file);
     } else if (act === 'clear-failed') {
@@ -732,6 +735,7 @@ async function loadJobs() {
 }
 
 function updateJob(job) {
+    jobsById.set(job.promptId, job);
     let card = document.querySelector(`[data-prompt-id="${job.promptId}"]`);
     
     if (card) {
@@ -739,15 +743,60 @@ function updateJob(job) {
     } else {
         renderJobCard(job);
     }
+    // STU-C2: a finished shot shows on its sheet's card
+    const sheet = job.refineOf && job.status === 'done' ? jobsById.get(job.refineOf) : null;
+    const sheetCard = sheet && document.querySelector(`[data-prompt-id="${sheet.promptId}"]`);
+    if (sheetCard) {
+        sheetCard.querySelector('.sheet-shots')?.remove();
+        sheetCard.querySelector('.job-images')?.insertAdjacentHTML('afterend', shotsHtml(sheet));
+    }
 }
 
+// STU-C2: an OC sheet's card makes its headshot and cowboy shot in one click (POST /api/refine with the
+// sheet as the source; the server reuses the sheet's prompt and seed) and shows the finished shots.
+const SHEET_PRESETS = new Set(['oc', 'k:oc-sheet']);
+let jobsById = new Map();
+function shotsHtml(job) {
+    const shots = [...jobsById.values()].filter(j => j.refineOf === job.promptId && /^refine:(headshot|cowboy)$/.test(j.preset || '') && j.status === 'done' && j.images?.length);
+    if (!shots.length) return '';
+    return `<div class="sheet-shots" aria-label="Shots of this character">${shots.map(j => `<a href="${imageUrl(j, j.images[0])}" target="_blank" class="job-image-link" data-id="${escapeHtml(j.promptId)}" data-file="${escapeHtml(j.images[0].filename)}" data-sub="${escapeHtml(j.images[0].subfolder || '')}" title="${escapeHtml(jobLabel(j))}"><img src="${imageUrl(j, j.images[0])}" alt="${escapeHtml(jobLabel(j))}" loading="lazy"></a>`).join('')}</div>`;
+}
+async function makeShot(btn) {
+    const label = btn.querySelector('span');
+    const was = label.textContent;
+    const fd = new FormData();
+    fd.append('action', btn.dataset.act);
+    fd.append('sourceJob', btn.dataset.id);
+    fd.append('sourceFile', btn.dataset.file);
+    btn.disabled = true;
+    try {
+        const res = await fetch('/api/refine', { method: 'POST', body: fd });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || 'Could not start it');
+        label.textContent = 'Started';
+        btn.title = 'Started. It appears in your library';
+    } catch (x) {
+        label.textContent = was;
+        btn.title = x.message;
+        const note = document.createElement('div');
+        note.className = 'undo-toast';
+        note.setAttribute('role', 'alert');
+        note.textContent = x.message;
+        document.body.appendChild(note);
+        setTimeout(() => note.remove(), 5000);
+    } finally {
+        setTimeout(() => { btn.disabled = false; label.textContent = was; btn.title = was; }, 2500);
+    }
+}
 // STU-R2: one card layout for new and updated jobs: the picture first, then type, time and tools,
 // a two-line prompt, the state, and icon actions (Refine, Animate, Download).
 const ICON = {
     refine: '<path d="M4 20L15 9M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 11l.7 1.3L21 13l-1.3.7L19 15l-.7-1.3L17 13l1.3-.7z"/>',
     animate: '<path d="M7 5v14l11-7z"/>',
     download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
-    cancel: '<path d="M6 6l12 12M18 6L6 18"/>'
+    cancel: '<path d="M6 6l12 12M18 6L6 18"/>',
+    headshot: '<circle cx="12" cy="9" r="4"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/>',
+    cowboy: '<circle cx="12" cy="5" r="2.5"/><path d="M8 21v-9a4 4 0 0 1 8 0v9M8 14h8"/>'
 };
 function iconBtn(act, label, attrs, cls = '') {
     return `<button type="button" class="act-btn ${cls}" data-act="${act}" ${attrs} title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[act]}</svg><span>${label}</span></button>`;
@@ -777,7 +826,7 @@ function cardInner(job) {
     } else if (job.status === 'done' && job.kind === 'image' && job.images?.length) {
         const img = job.images[0];
         const at = `data-id="${escapeHtml(job.promptId)}" data-file="${escapeHtml(img.filename)}" data-sub="${escapeHtml(img.subfolder || '')}"`;
-        actions = iconBtn('refine', 'Refine', at, 'accent') + iconBtn('animate', 'Animate', at)
+        actions = iconBtn('refine', 'Refine', at, 'accent') + (SHEET_PRESETS.has(job.preset) ? iconBtn('headshot', 'Headshot', at) + iconBtn('cowboy', 'Cowboy shot', at) : iconBtn('animate', 'Animate', at))
             + `<a class="act-btn" href="${imageUrl(job, img, '&download=1')}" download title="Download"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>Download</span></a>`;
     } else if (job.status === 'done' && job.kind === 'video' && job.images?.length) {
         actions = `<a class="act-btn" href="${imageUrl(job, job.images[0], '&download=1')}" title="Download MP4"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>MP4</span></a>`;
@@ -792,6 +841,7 @@ function cardInner(job) {
     const running = job.status === 'running' || job.status === 'queued';
     return `
         ${media ? `<div class="job-images count-${Math.min(job.images?.length || 1, 3)}">${media}</div>` : ''}
+        ${SHEET_PRESETS.has(job.preset) ? shotsHtml(job) : ''}
         <div class="job-body">
             <div class="job-header">${headerHtml(job, kindLabel)}</div>
             <div class="job-prompt" title="${escapeHtml(prompt)}">${escapeHtml(prompt.length > 160 ? prompt.slice(0, 160) + '…' : prompt)}</div>

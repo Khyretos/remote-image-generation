@@ -493,7 +493,8 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
         const background = ['white', 'starry'].includes(req.body.background) ? req.body.background : 'white';
         params = { face_prompt: facePrompt, background };
       }
-      const made = await kompanion.make(req.userEmail, { type, prompt, size, count, rating: preset === 'video' ? undefined : (preset.startsWith('k:') ? req.body.rating : rating), seed: finalSeed, length, negative: negative || undefined, params, face: req.file ? { buffer: req.file.buffer, mime: req.file.mimetype, name: req.file.originalname } : undefined, faceWeight: req.file ? finalFaceWeight : undefined });
+      const sentRating = preset === 'video' ? undefined : (preset.startsWith('k:') ? req.body.rating : rating);
+      const made = await kompanion.make(req.userEmail, { type, prompt, size, count, rating: sentRating, seed: finalSeed, length, negative: negative || undefined, params, face: req.file ? { buffer: req.file.buffer, mime: req.file.mimetype, name: req.file.originalname } : undefined, faceWeight: req.file ? finalFaceWeight : undefined });
       faceTags = made.faceTags || '';
       const promptIds = made.ids.map((kompanionId, n) => {
         const newJob = {
@@ -504,6 +505,8 @@ app.post('/api/generate', upload.single('face'), async (req, res) => {
           preset,
           prompt,
           seed: finalSeed + n,
+          rating: sentRating, // STU-C2: a sheet's shots reuse its rating and extras
+          params,
           created: Date.now(),
           status: 'queued',
           progress: 0,
@@ -629,26 +632,32 @@ app.post('/api/refine', refineUpload.fields([{ name: 'source', maxCount: 1 }, { 
     const pic = (f) => (f && f[0] ? { buffer: f[0].buffer, mime: f[0].mimetype, name: f[0].originalname || 'picture.png' } : undefined);
     const mask = pic(files.mask);
     const face = pic(files.face);
-    let r;
-    try { r = refineRequest(req.body, { hasMask: Boolean(mask), hasFace: Boolean(face) }); } catch (e) { return res.status(400).json({ error: e.message }); }
-    if (r.rating && !isValidRating(r.rating, req.userEmail)) return res.status(403).json({ error: 'Rating not allowed for this user.' });
     let source = pic(files.source);
-    let refineOf = null;
+    let src = null;
+    let img = null;
     if (!source && req.body.sourceJob) {
-      const src = jobs.get(req.body.sourceJob);
-      const img = src && src.user === req.userId && (src.images || []).find(i => i.filename === req.body.sourceFile);
+      src = jobs.get(req.body.sourceJob);
+      img = src && src.user === req.userId && (src.images || []).find(i => i.filename === req.body.sourceFile);
       if (!img) return res.status(404).json({ error: 'That picture is not in your library.' });
+    }
+    // STU-C2: an OC sheet gives its shots the prompt, seed, rating, face prompt and background it was made with.
+    const sheet = src && ['oc', 'k:oc-sheet'].includes(src.preset) ? { prompt: src.prompt, seed: src.seed, rating: src.rating, params: src.params } : undefined;
+    let r;
+    try { r = refineRequest(req.body, { hasMask: Boolean(mask), hasFace: Boolean(face), sheet }); } catch (e) { return res.status(400).json({ error: e.message }); }
+    if (r.rating && !isValidRating(r.rating, req.userEmail)) return res.status(403).json({ error: 'Rating not allowed for this user.' });
+    let refineOf = null;
+    if (src) {
       source = await jobPicture(src, img);
       refineOf = src.promptId;
     }
     if (!source) return res.status(400).json({ error: 'Pick a picture to refine.' });
     if ([source, mask, face].some(p => p && !PICTURE_TYPES.includes(p.mime))) return res.status(400).json({ error: 'The picture must be a PNG, JPEG or WebP.' });
     let seed = parseInt(req.body.seed, 10);
-    if (Number.isNaN(seed) || seed < 0) seed = crypto.randomInt(0, 2 ** 31);
+    if (Number.isNaN(seed) || seed < 0) seed = r.seed ?? crypto.randomInt(0, 2 ** 31);
     let faceWeight = parseFloat(req.body.faceWeight);
     if (Number.isNaN(faceWeight)) faceWeight = 0.85;
     faceWeight = Math.min(1.2, Math.max(0, faceWeight));
-    const made = await kompanion.make(req.userEmail, { type: r.type, prompt: r.prompt, size: 'square', rating: r.rating, seed, params: r.params, source, mask, face, faceWeight: face ? faceWeight : undefined });
+    const made = await kompanion.make(req.userEmail, { type: r.type, prompt: r.prompt, size: r.size, rating: r.rating, seed, params: r.params, source, mask, face, faceWeight: face ? faceWeight : undefined });
     const job = {
       promptId: crypto.randomUUID(),
       kind: 'image',
