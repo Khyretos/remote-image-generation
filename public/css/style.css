@@ -434,3 +434,4 @@ form > *, .preset-group, .tab-panel { min-width: 0; }
     .target-pop > summary { max-width: 34vw; padding: 5px 10px; }
 }
 .licence-warning:not(.open) { padding-bottom: 0; border-bottom: 8px solid transparent; }
+.jobs-list:empty::before { content: "Nothing here yet. What you make shows up here, ready to refine."; grid-column: 1 / -1; padding: 32px 16px; text-align: center; color: var(--text-2); border: 1.5px dashed var(--border); border-radius: 12px; }
