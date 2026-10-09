@@ -85,8 +85,11 @@ async function loadUser() {
         const res = await fetch(`${API_BASE}/me`);
         if (!res.ok) throw new Error('Failed to load user');
         currentUser = await res.json();
-        userEmailEl.textContent = currentUser.email;
+        userEmailEl.textContent = (currentUser.email || '?')[0].toUpperCase(); // STU-R2: an initial, the address on hover
+        userEmailEl.title = currentUser.email;
+        userEmailEl.setAttribute('aria-label', `Signed in as ${currentUser.email}`);
         isAdult = currentUser.adult;
+        window.studioAdult = isAdult; // STU-R2: the Refine form's ratings
         updateRatingOptions();
     } catch (err) {
         console.error(err);
@@ -128,7 +131,14 @@ async function loadTypes() {
     if (data.enabled) document.getElementById('make-four-group').hidden = false;
     kTypes = data.types || [];
     presetWarn = data.warnings || {};
-    const iconMap = { character: '🧍', scene: '🏞️', landscape: '⛰️', sprite: '👾', icon: '🔷' };
+    const iconMap = {
+      character: '<circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M8 11h8M12 15l-3 6M12 15l3 6"/>',
+      scene: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-4 4 3 4-5 5 5"/>',
+      landscape: '<path d="M2 20l7-12 5 8 3-4 5 8z"/>',
+      sprite: '<path d="M7 4h10v4h3v8h-3v4H7v-4H4V8h3z"/><path d="M9 11h1M14 11h1"/>',
+      icon: '<path d="M12 3l8 9-8 9-8-9z"/>',
+      'oc-sheet-classic': '<path d="M4 5h4v14H4zM10 5h4v14h-4zM16 5h4v14h-4z"/>'
+    };
     const container = document.querySelector('.preset-toggles');
     if (!container) return;
     for (const t of kTypes) {
@@ -139,8 +149,8 @@ async function loadTypes() {
       btn.role = 'radio';
       btn.ariaChecked = String(false);
       btn.ariaLabel = `${t.label} - ${t.hint}`;
-      const iconChar = iconMap[t.id] || '✨';
-      btn.innerHTML = `<span class="preset-icon">${iconChar}</span><span class="preset-label"></span>`;
+      const paths = iconMap[t.id] || '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>';
+      btn.innerHTML = `<span class="preset-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${paths}</svg></span><span class="preset-label"></span>`;
       const labelSpan = btn.querySelector('.preset-label');
       if (labelSpan) labelSpan.textContent = t.label;
       container.appendChild(btn);
@@ -191,8 +201,26 @@ function applyPresetOptions() {
     document.getElementById('rating-group').hidden = false;
   }
   document.getElementById('type-hint').textContent = t ? t.hint : (PRESET_HINT[currentPreset] || '');
+  document.getElementById('sheet-extras').hidden = !isSheet(); // STU-R2
   showLicenceWarning();
 }
+
+// STU-R2: licence warnings show two lines; a click shows them all.
+document.querySelectorAll('.licence-warning').forEach(w => {
+  w.title = 'Show all';
+  w.addEventListener('click', () => w.classList.toggle('open'));
+});
+
+// STU-R2: the OC sheet (built-in or Kompanion's) takes a face-fix prompt and a background.
+let sheetBackground = 'white';
+function isSheet() { return currentPreset === 'oc' || currentPreset === 'k:oc-sheet'; }
+document.querySelectorAll('[data-bg]').forEach(btn => btn.addEventListener('click', () => {
+  sheetBackground = btn.dataset.bg;
+  document.querySelectorAll('[data-bg]').forEach(b => {
+    b.classList.toggle('active', b === btn);
+    b.setAttribute('aria-checked', String(b === btn));
+  });
+}));
 
 // KS-04: Kompanion's licence warning for the chosen type and for video (they warn, never block).
 const PRESET_WORKFLOW = { oc: 'oc-sheet', portrait: 'vn-portrait', scene: 'vn-scene' };
@@ -284,6 +312,10 @@ async function submitImage(count) {
     const negative = document.getElementById('negative-input')?.value.trim();
     if (negative) formData.append('negative', negative); // STU-N1
     if (t) formData.append('size', currentSize);
+    if (isSheet()) {
+        formData.append('facePrompt', document.getElementById('face-prompt-input').value.trim());
+        formData.append('background', sheetBackground);
+    }
     if (count === 4) formData.append('count', '4');
 
     try {
@@ -539,7 +571,7 @@ function filterJobs(filter) {
         else if (filter === 'video' && kind === 'video') show = true;
         else if (filter === 'audio' && (kind === 'music' || kind === 'sfx')) show = true;
         
-        card.style.display = show ? 'block' : 'none';
+        card.style.display = show ? '' : 'none';
     });
 }
 
@@ -679,6 +711,10 @@ document.addEventListener('click', (e) => {
     } else if (act === 'pick-clear') {
         picked.clear();
         syncPicks();
+    } else if (act === 'cancel') {
+        cancelJob(el.dataset.id);
+    } else if (act === 'animate') {
+        animateImage(el.dataset.id, el.dataset.file);
     } else if (act === 'clear-failed') {
         deleteLater(visibleCards().filter(c => c.dataset.status === 'error').map(c => c.dataset.promptId));
     }
@@ -705,163 +741,95 @@ function updateJob(job) {
     }
 }
 
+// STU-R2: one card layout for new and updated jobs: the picture first, then type, time and tools,
+// a two-line prompt, the state, and icon actions (Refine, Animate, Download).
+const ICON = {
+    refine: '<path d="M4 20L15 9M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 11l.7 1.3L21 13l-1.3.7L19 15l-.7-1.3L17 13l1.3-.7z"/>',
+    animate: '<path d="M7 5v14l11-7z"/>',
+    download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    cancel: '<path d="M6 6l12 12M18 6L6 18"/>'
+};
+function iconBtn(act, label, attrs, cls = '') {
+    return `<button type="button" class="act-btn ${cls}" data-act="${act}" ${attrs} title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[act]}</svg><span>${label}</span></button>`;
+}
+function imageUrl(job, img, extra = '') {
+    return `/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder || '')}${extra}`;
+}
+
+function cardInner(job) {
+    const kindLabel = jobLabel(job);
+    let media = '';
+    if (job.images && job.images.length > 0) {
+        if (job.kind === 'video') {
+            media = `<video src="${imageUrl(job, job.images[0])}" controls preload="metadata" playsinline></video>`;
+        } else {
+            media = job.images.map(img => `<a href="${imageUrl(job, img)}" target="_blank" class="job-image-link" data-id="${escapeHtml(job.promptId)}" data-file="${escapeHtml(img.filename)}" data-sub="${escapeHtml(img.subfolder || '')}"><img src="${imageUrl(job, img)}" alt="${escapeHtml(kindLabel)}" loading="lazy"></a>`).join('');
+        }
+    } else if (job.status === 'running' && job.previewUrl) {
+        media = `<a href="${job.previewUrl}" target="_blank" class="job-image-link"><img src="${job.previewUrl}" alt="Live preview"></a>`;
+    } else if (job.kind === 'image' || job.kind === 'video') {
+        media = `<div class="media-placeholder" aria-hidden="true"></div>`;
+    }
+
+    let actions = '';
+    if (job.status === 'running' || job.status === 'queued') {
+        actions = iconBtn('cancel', 'Cancel', `data-id="${escapeHtml(job.promptId)}"`);
+    } else if (job.status === 'done' && job.kind === 'image' && job.images?.length) {
+        const img = job.images[0];
+        const at = `data-id="${escapeHtml(job.promptId)}" data-file="${escapeHtml(img.filename)}" data-sub="${escapeHtml(img.subfolder || '')}"`;
+        actions = iconBtn('refine', 'Refine', at, 'accent') + iconBtn('animate', 'Animate', at)
+            + `<a class="act-btn" href="${imageUrl(job, img, '&download=1')}" download title="Download"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>Download</span></a>`;
+    } else if (job.status === 'done' && job.kind === 'video' && job.images?.length) {
+        actions = `<a class="act-btn" href="${imageUrl(job, job.images[0], '&download=1')}" title="Download MP4"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>MP4</span></a>`;
+    } else if (job.status === 'done' && job.files?.length) {
+        const f = (n) => `/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(n)}`;
+        actions = `<audio controls preload="none" src="${f(job.files[0].name)}"></audio>
+            <a class="act-btn" href="${f(job.files[0].name)}&download=1" title="Download OGG"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>OGG</span></a>
+            <a class="act-btn" href="${f(job.files[1]?.name || job.files[0].name)}&download=1" title="Download WAV"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>WAV</span></a>`;
+    }
+
+    const prompt = job.prompt || '';
+    const running = job.status === 'running' || job.status === 'queued';
+    return `
+        ${media ? `<div class="job-images count-${Math.min(job.images?.length || 1, 3)}">${media}</div>` : ''}
+        <div class="job-body">
+            <div class="job-header">${headerHtml(job, kindLabel)}</div>
+            <div class="job-prompt" title="${escapeHtml(prompt)}">${escapeHtml(prompt.length > 160 ? prompt.slice(0, 160) + '…' : prompt)}</div>
+            ${job.status === 'done' ? '' : `<div class="status-line">
+                <span class="job-status status-${job.status}">${escapeHtml(statusText(job))}</span>
+                ${job.position !== undefined && job.position !== 0 ? `<span>${formatPosition(job.position)}</span>` : ''}
+            </div>`}
+            ${running ? `<div class="progress-bar-bg"><div class="progress-bar-fill" style="transform: scaleX(${job.progress || 0})"></div></div>` : ''}
+            <div class="job-actions">${actions}</div>
+        </div>`;
+}
+
 function renderJobCard(job) {
-    const card = document.createElement('div');
+    const card = document.createElement('article');
     card.className = 'job-card';
     card.dataset.promptId = job.promptId;
     card.dataset.kind = job.kind;
-    
-    const statusClass = `status-${job.status}`;
-    const kindLabel = getKindLabel(job.kind);
-    
-    let imagesHtml = '';
-    if (job.images && job.images.length > 0) {
-        imagesHtml = job.images.map(img => `
-            <a href="/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder)}" 
-               target="_blank" class="job-image-link">
-                <img src="/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder)}" 
-                     alt="Generated Image" loading="lazy">
-            </a>
-        `).join('');
-    } else if (job.status === 'running' && job.previewUrl) {
-        imagesHtml = `
-            <a href="${job.previewUrl}" target="_blank" class="job-image-link">
-                <img src="${job.previewUrl}" alt="Live Preview">
-            </a>
-        `;
-    }
-
-    let actionsHtml = '';
-    if (job.status === 'running') {
-        actionsHtml = `<button class="secondary-btn" onclick="cancelJob('${job.promptId}')">Cancel</button>`;
-    } else if (job.status === 'done') {
-        if (job.kind === 'image') {
-            actionsHtml = `<a href="/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(job.images[0].filename)}&subfolder=${encodeURIComponent(job.images[0].subfolder)}" download class="secondary-btn">Download</a>`;
-        } else if (job.kind === 'video') {
-            actionsHtml = `
-                <div class="download-links">
-                    <a href="/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(job.images[0].filename)}&subfolder=${encodeURIComponent(job.images[0].subfolder)}&download=1" class="secondary-btn">Download MP4</a>
-                </div>
-            `;
-        } else {
-            // Music/SFX
-            const audioSrc = `/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(job.files[0].name)}`;
-            actionsHtml = `
-                <div class="job-audio-player">
-                    <audio controls preload="none" src="${audioSrc}">
-                        Your browser does not support the audio element.
-                    </audio>
-                </div>
-                <div class="download-links">
-                    <a href="/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(job.files[0].name)}&download=1" class="secondary-btn">Download OGG</a>
-                    <a href="/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(job.files[1]?.name || job.files[0].name)}&download=1" class="secondary-btn">Download WAV</a>
-                </div>
-            `;
-        }
-    }
-
-    let animateBtnHtml = '';
-    if (job.status === 'done' && job.kind === 'image') {
-        animateBtnHtml = `<button type="button" class="animate-btn" onclick="animateImage('${job.promptId}', '${job.images[0].filename}')">Animate</button>`;
-    }
-
     card.dataset.status = job.status;
-    card.innerHTML = `
-        <div class="job-header">${headerHtml(job, kindLabel)}</div>
-        <div class="job-prompt">${escapeHtml(job.prompt.length > 120 ? job.prompt.slice(0, 120) + '…' : job.prompt)}</div>
-        <div class="status-line">
-            <span class="job-status ${statusClass}">${escapeHtml(statusText(job))}</span>
-            ${job.position !== undefined && job.position !== 0 ? `<span>${formatPosition(job.position)}</span>` : ''}
-        </div>
-        <div class="job-images">${imagesHtml}</div>
-        <div class="job-actions">${actionsHtml}</div>
-        ${animateBtnHtml}
-        ${job.progress !== undefined ? `
-            <div class="progress-bar-bg">
-                <div class="progress-bar-fill" style="width: ${job.progress * 100}%"></div>
-            </div>
-        ` : ''}
-        <div class="seed-info">Seed ${job.seed}</div>
-    `;
-    
+    card.dataset.seed = job.seed ?? '';
+    card.innerHTML = cardInner(job);
     jobsList.prepend(card);
 }
 
 function updateCardContent(card, job) {
-    const statusClass = `status-${job.status}`;
-    const kindLabel = getKindLabel(job.kind);
-    
-    // Update Header
-    const header = card.querySelector('.job-header');
-    if (header) {
-        header.innerHTML = headerHtml(job, kindLabel);
-    }
     card.dataset.status = job.status;
+    card.dataset.seed = job.seed ?? '';
+    const playing = [...card.querySelectorAll('audio, video')].some(m => !m.paused);
+    if (playing) return;
+    // a running job only moves its bar (no image flicker on every progress event)
+    const fill = card.querySelector('.progress-bar-fill');
+    if (fill && job.status === 'running' && card.dataset.shown === `${job.status}:${job.images?.length || 0}:${job.previewUrl || ''}`) {
+        fill.style.transform = `scaleX(${job.progress || 0})`;
+        return;
+    }
+    card.dataset.shown = `${job.status}:${job.images?.length || 0}:${job.previewUrl || ''}`;
+    card.innerHTML = cardInner(job);
+    if (picked.has(job.promptId)) card.classList.add('picked');
     renderLibraryTools();
-
-    // Update Images
-    const imagesDiv = card.querySelector('.job-images');
-    if (job.images && job.images.length > 0) {
-        imagesDiv.innerHTML = job.images.map(img => `
-            <a href="/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder)}" 
-               target="_blank" class="job-image-link">
-                <img src="/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder)}" 
-                     alt="Generated Image" loading="lazy">
-            </a>
-        `).join('');
-    } else if (job.status === 'running' && job.previewUrl) {
-        imagesDiv.innerHTML = `
-            <a href="${job.previewUrl}" target="_blank" class="job-image-link">
-                <img src="${job.previewUrl}" alt="Live Preview">
-            </a>
-        `;
-    }
-
-    // Update Progress
-    const progressDiv = card.querySelector('.progress-bar-fill');
-    if (progressDiv) {
-        progressDiv.style.width = `${job.progress * 100}%`;
-    }
-
-    // Update Status Text
-    const statusSpan = card.querySelector('.job-status');
-    if (statusSpan) {
-        statusSpan.textContent = statusText(job);
-        statusSpan.className = `job-status ${statusClass}`;
-    }
-
-    // Update Actions
-    const actionsDiv = card.querySelector('.job-actions');
-    if (actionsDiv) {
-        if (job.status === 'running') {
-            actionsDiv.innerHTML = `<button class="secondary-btn" onclick="cancelJob('${job.promptId}')">Cancel</button>`;
-        } else if (job.status === 'done') {
-            if (job.kind === 'image') {
-                actionsDiv.innerHTML = `<a href="/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(job.images[0].filename)}&subfolder=${encodeURIComponent(job.images[0].subfolder)}" download class="secondary-btn">Download</a>`;
-            } else if (job.kind === 'video') {
-                actionsDiv.innerHTML = `
-                    <div class="download-links">
-                        <a href="/api/image?promptId=${encodeURIComponent(job.promptId)}&filename=${encodeURIComponent(job.images[0].filename)}&subfolder=${encodeURIComponent(job.images[0].subfolder)}&download=1" class="secondary-btn">Download MP4</a>
-                    </div>
-                `;
-            } else {
-                const audioSrc = `/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(job.files[0].name)}`;
-                actionsDiv.innerHTML = `
-                    <div class="job-audio-player">
-                        <audio controls preload="none" src="${audioSrc}">
-                            Your browser does not support the audio element.
-                        </audio>
-                    </div>
-                    <div class="download-links">
-                        <a href="/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(job.files[0].name)}&download=1" class="secondary-btn">Download OGG</a>
-                        <a href="/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(job.files[1]?.name || job.files[0].name)}&download=1" class="secondary-btn">Download WAV</a>
-                    </div>
-                `;
-            }
-        } else {
-            actionsDiv.innerHTML = '';
-        }
-    }
 }
 
 function updatePreview(promptId, url) {
@@ -888,6 +856,13 @@ function cancelJob(promptId) {
 }
 
 // Helpers
+// STU-R2: the card says what the job is (its own type, not the type picked in the form now).
+function jobLabel(job) {
+    if (job.kind !== 'image') return getKindLabel(job.kind);
+    if (String(job.preset || '').startsWith('refine:')) return window.refineLabel ? window.refineLabel(job.preset.slice(7)) : 'Refined';
+    return getPresetLabel(job.preset);
+}
+
 function getKindLabel(kind) {
     if (kind === 'image') {
         const t = kType(currentPreset);
@@ -969,28 +944,42 @@ function animateImage(promptId, filename) {
 
 // Lightbox for result thumbnails (Claude): click opens the full image over the page; a click
 // outside it or Esc closes it. Ctrl/Cmd-click still opens the image in a new tab.
+// STU-R2: details on click: the whole prompt, the seed, and Refine / Animate / Download / Open.
 document.addEventListener('click', (e) => {
     const link = e.target.closest('.job-image-link');
     if (!link || e.ctrlKey || e.metaKey || e.button !== 0) return;
     e.preventDefault();
+    const card = link.closest('.job-card');
     const box = document.createElement('div');
     box.className = 'lightbox';
     box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-label', 'Image preview');
-    const img = document.createElement('img');
-    img.src = link.href;
-    img.alt = 'Full-size image';
-    const open = document.createElement('a');
-    open.href = link.href;
-    open.target = '_blank';
-    open.className = 'secondary-btn';
-    open.textContent = 'Open in new tab';
-    box.append(img, open);
-    const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', 'Picture');
+    const at = link.dataset.id ? `data-id="${escapeHtml(link.dataset.id)}" data-file="${escapeHtml(link.dataset.file)}" data-sub="${escapeHtml(link.dataset.sub || '')}"` : '';
+    box.innerHTML = `<figure class="lightbox-fig">
+            <img alt="Full-size picture">
+            <figcaption>
+                <p class="lightbox-prompt"></p>
+                <p class="muted lightbox-meta"></p>
+                <div class="job-actions">
+                    ${at ? iconBtn('refine', 'Refine', at, 'accent') + iconBtn('animate', 'Animate', at) : ''}
+                    <a class="act-btn" href="${link.href}&download=1" download title="Download"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>Download</span></a>
+                    <a class="act-btn" href="${link.href}" target="_blank" title="Open in a new tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg><span>Open</span></a>
+                </div>
+            </figcaption>
+        </figure>
+        <button type="button" class="lightbox-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.cancel}</svg></button>`;
+    box.querySelector('img').src = link.href;
+    box.querySelector('.lightbox-prompt').textContent = card?.querySelector('.job-prompt')?.title || '';
+    box.querySelector('.lightbox-meta').textContent = card ? `${card.querySelector('.kind-badge')?.textContent || ''} · seed ${card.dataset.seed}` : '';
+    const close = () => { box.remove(); document.removeEventListener('keydown', onKey); link.focus(); };
     const onKey = (ev) => { if (ev.key === 'Escape') close(); };
-    box.addEventListener('click', (ev) => { if (ev.target === box) close(); });
+    box.addEventListener('click', (ev) => {
+        if (ev.target === box || ev.target.closest('.lightbox-close') || ev.target.closest('[data-act]')) close();
+    });
     document.addEventListener('keydown', onKey);
     document.body.appendChild(box);
+    box.querySelector('.lightbox-close').focus();
 });
 
 // GPU-03: "Studio runs on" (Kompanion's setting) in the header; only the studio admin can change it.
@@ -1002,6 +991,7 @@ async function loadStudioTarget() {
     const res = await fetch('/api/studio-target');
     if (!res.ok) {
       el.hidden = true;
+      document.getElementById('studio-target-pop').hidden = true;
       return;
     }
     const t = await res.json();
@@ -1017,6 +1007,13 @@ function renderStudioTarget(t) {
 
   el.replaceChildren();
   el.hidden = false;
+  const pop = document.getElementById('studio-target-pop'); // STU-R2: a pill in the header, details on click
+  if (pop) {
+    pop.hidden = false;
+    const chosen = t.choices.find(c => c.value === t.target);
+    pop.querySelector('#studio-target-short').textContent = (chosen ? chosen.label : 'Studio') + (t.queued > 0 ? ` · ${t.queued}` : '');
+    pop.dataset.target = t.target;
+  }
 
   const label = document.createElement('span');
   label.className = 'st-label';
