@@ -971,7 +971,7 @@ document.addEventListener('click', (e) => {
         <button type="button" class="lightbox-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.cancel}</svg></button>`;
     box.querySelector('img').src = link.href;
     box.querySelector('.lightbox-prompt').textContent = card?.querySelector('.job-prompt')?.title || '';
-    box.querySelector('.lightbox-meta').textContent = card ? `${card.querySelector('.kind-badge')?.textContent || ''} · seed ${card.dataset.seed}` : '';
+    box.querySelector('.lightbox-meta').textContent = card ? `${card.querySelector('.kind-badge')?.textContent || ''} · ${card.querySelector('.job-head-right > span')?.textContent || ''} · seed ${card.dataset.seed}` : '';
     const close = () => { box.remove(); document.removeEventListener('keydown', onKey); link.focus(); };
     const onKey = (ev) => { if (ev.key === 'Escape') close(); };
     box.addEventListener('click', (ev) => {

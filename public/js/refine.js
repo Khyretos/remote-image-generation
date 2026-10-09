@@ -20,7 +20,7 @@
         chibi: '<circle cx="12" cy="9" r="6"/><path d="M8 21v-2a4 4 0 0 1 8 0v2"/>',
         parts: '<rect x="8" y="2" width="8" height="7" rx="2"/><rect x="6" y="11" width="12" height="11" rx="2"/>'
     };
-    window.refineLabel = (step) => (STEPS[step] ? STEPS[step].label : 'Refined');
+    window.refineLabel = (step) => (STEPS[step] ? STEPS[step].short : 'Refined'); // short: it sits in a card badge
 
     const $ = (id) => document.getElementById(id);
     const stage = $('refine-stage'), img = $('refine-img'), canvas = $('refine-mask');
