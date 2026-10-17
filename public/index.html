@@ -8,6 +8,8 @@
     <meta name="color-scheme" content="dark light">
     <link rel="icon" type="image/png" href="/img/favicon-32.png">
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/ux1.css">
+    <link rel="stylesheet" href="/css/ux1-cards.css">
 </head>
 <body>
     <header class="header">
@@ -21,6 +23,7 @@
                 <summary><span class="dot" aria-hidden="true"></span><span id="studio-target-short">Studio</span></summary>
                 <div id="studio-target" class="studio-target"></div>
             </details>
+            <a class="kompanion-link" href="https://kompanion.kreative-kompas.com/" target="_blank" rel="noopener">Kompanion</a>
             <span id="user-email" class="user-chip" title=""></span>
         </div>
     </header>
@@ -365,9 +368,14 @@
                 <!-- Job cards injected here -->
             </div>
         </section>
+
+        <!-- STU-UX1: one item's details (prompt, seed, actions) beside the library; a sheet on small screens -->
+        <aside id="details-drawer" class="details-drawer" aria-label="Details" hidden></aside>
     </main>
 
     <script src="/js/main.js"></script>
     <script src="/js/refine.js"></script>
+    <script src="/js/library-ui.js"></script>
+    <script src="/js/lightbox.js"></script>
 </body>
 </html>

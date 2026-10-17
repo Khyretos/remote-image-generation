@@ -611,7 +611,11 @@ function syncPairs() {
 function renderJobs(jobs) {
     jobsById = new Map(jobs.map(j => [j.promptId, j]));
     jobsList.textContent = '';
-    [...jobs].reverse().forEach(renderJobCard);
+    if (jobs.length === 0) {
+        jobsList.innerHTML = emptyStateHtml();
+    } else {
+        [...jobs].reverse().forEach(renderJobCard);
+    }
     syncPairs();
     for (const id of pendingDelete?.ids || []) {
         const card = jobsList.querySelector(`[data-prompt-id="${CSS.escape(id)}"]`);
@@ -632,8 +636,39 @@ function headerHtml(job, kindLabel) {
             <button type="button" class="round-btn" role="checkbox" aria-checked="${picked.has(job.promptId)}" data-act="pick" data-id="${id}" aria-label="Select" title="Select"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>
             <button type="button" class="round-btn danger" data-act="delete" data-id="${id}" aria-label="Delete" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
         </span>` : '';
-    return `<span class="kind-badge ${job.kind}">${kindLabel}</span>${pairToggleHtml(job)}
+    return `<span class="kind-badge badge-type ${job.kind}">${kindLabel}</span>${statusBadge(job)}${pairToggleHtml(job)}
         <span class="job-head-right"><span>${getRelativeTime(job.created)}</span>${tools}</span>`;
+}
+
+// STU-UX1: a card shows its state as a badge; a finished one needs none
+const STATUS_BADGE = { queued: 'Queued', running: 'Making', error: 'Failed', cancelled: 'Cancelled' };
+
+function statusBadge(job) {
+    const label = STATUS_BADGE[job.status];
+    if (!label) return '';
+    return `<span class="badge-status status-${job.status}">${label}</span>`;
+}
+
+// STU-UX1: a running job's progress as a ring over its thumbnail
+function ringHtml(progress) {
+    const pct = Math.round(Math.max(0, Math.min(1, (progress ?? NaN) || 0)) * 100);
+    return `<svg class="progress-ring" viewBox="0 0 36 36" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
+        <circle class="ring-track" cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle class="ring-fill" cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" stroke-width="2" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 18 18)"/>
+    </svg>`;
+}
+
+function setRing(card, progress) {
+    const ring = card.querySelector('.progress-ring');
+    if (!ring) return false;
+    const pct = Math.round(Math.max(0, Math.min(1, (progress ?? NaN) || 0)) * 100);
+    ring.setAttribute('aria-valuenow', String(pct));
+    ring.querySelector('.ring-fill').setAttribute('stroke-dasharray', `${pct} 100`);
+    return true;
+}
+
+function emptyStateHtml() {
+    return `<div class="empty-state"><p>Nothing here yet. What you make shows up here, ready to refine.</p><button type="button" class="secondary-btn try-example">Try an example</button></div>`;
 }
 
 function visibleCards() {
@@ -862,9 +897,8 @@ function cardInner(job) {
     }
 
     const prompt = job.prompt || '';
-    const running = job.status === 'running' || job.status === 'queued';
     return `
-        ${media ? `<div class="job-images count-${Math.min(job.images?.length || 1, 3)}">${media}</div>` : ''}
+        ${media ? `<div class="job-thumb job-images count-${Math.min(job.images?.length || 1, 3)}${(job.kind !== 'video' && job.images?.length > 0) ? ' is-loading' : ''}">${media}${job.status === 'running' || job.status === 'queued' ? ringHtml(job.progress) : ''}</div>` : ''}
         ${SHEET_PRESETS.has(job.preset) ? shotsHtml(job) : ''}
         <div class="job-body">
             <div class="job-header">${headerHtml(job, kindLabel)}</div>
@@ -873,7 +907,6 @@ function cardInner(job) {
                 <span class="job-status status-${job.status}">${escapeHtml(statusText(job))}</span>
                 ${job.position !== undefined && job.position !== 0 ? `<span>${formatPosition(job.position)}</span>` : ''}
             </div>`}
-            ${running ? `<div class="progress-bar-bg"><div class="progress-bar-fill" style="transform: scaleX(${job.progress || 0})"></div></div>` : ''}
             <div class="job-actions">${actions}</div>
         </div>`;
 }
@@ -886,7 +919,10 @@ function renderJobCard(job) {
     card.dataset.status = job.status;
     card.dataset.seed = job.seed ?? '';
     if (job.pair && job.helmet) { card.dataset.pair = job.pair; card.dataset.helmet = job.helmet; }
+    card.tabIndex = 0;
     card.innerHTML = cardInner(job);
+    const emptyState = jobsList.querySelector('.empty-state');
+    if (emptyState) { emptyState.remove(); }
     jobsList.prepend(card);
     syncPairs();
 }
@@ -897,12 +933,7 @@ function updateCardContent(card, job) {
     card.dataset.seed = job.seed ?? '';
     const playing = [...card.querySelectorAll('audio, video')].some(m => !m.paused);
     if (playing) return;
-    // a running job only moves its bar (no image flicker on every progress event)
-    const fill = card.querySelector('.progress-bar-fill');
-    if (fill && job.status === 'running' && card.dataset.shown === `${job.status}:${job.images?.length || 0}:${job.previewUrl || ''}`) {
-        fill.style.transform = `scaleX(${job.progress || 0})`;
-        return;
-    }
+    if (job.status === 'running' && card.dataset.shown === `${job.status}:${job.images?.length || 0}:${job.previewUrl || ''}` && setRing(card, job.progress)) return;
     card.dataset.shown = `${job.status}:${job.images?.length || 0}:${job.previewUrl || ''}`;
     card.innerHTML = cardInner(job);
     if (picked.has(job.promptId)) card.classList.add('picked');
@@ -1020,45 +1051,7 @@ function animateImage(promptId, filename) {
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-// Lightbox for result thumbnails (Claude): click opens the full image over the page; a click
-// outside it or Esc closes it. Ctrl/Cmd-click still opens the image in a new tab.
-// STU-R2: details on click: the whole prompt, the seed, and Refine / Animate / Download / Open.
-document.addEventListener('click', (e) => {
-    const link = e.target.closest('.job-image-link');
-    if (!link || e.ctrlKey || e.metaKey || e.button !== 0) return;
-    e.preventDefault();
-    const card = link.closest('.job-card');
-    const box = document.createElement('div');
-    box.className = 'lightbox';
-    box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-modal', 'true');
-    box.setAttribute('aria-label', 'Picture');
-    const at = link.dataset.id ? `data-id="${escapeHtml(link.dataset.id)}" data-file="${escapeHtml(link.dataset.file)}" data-sub="${escapeHtml(link.dataset.sub || '')}"` : '';
-    box.innerHTML = `<figure class="lightbox-fig">
-            <img alt="Full-size picture">
-            <figcaption>
-                <p class="lightbox-prompt"></p>
-                <p class="muted lightbox-meta"></p>
-                <div class="job-actions">
-                    ${at ? iconBtn('refine', 'Refine', at, 'accent') + iconBtn('animate', 'Animate', at) : ''}
-                    <a class="act-btn" href="${link.href}&download=1" download title="Download"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>Download</span></a>
-                    <a class="act-btn" href="${link.href}" target="_blank" title="Open in a new tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg><span>Open</span></a>
-                </div>
-            </figcaption>
-        </figure>
-        <button type="button" class="lightbox-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.cancel}</svg></button>`;
-    box.querySelector('img').src = link.href;
-    box.querySelector('.lightbox-prompt').textContent = card?.querySelector('.job-prompt')?.title || '';
-    box.querySelector('.lightbox-meta').textContent = card ? `${card.querySelector('.kind-badge')?.textContent || ''} · ${card.querySelector('.job-head-right > span')?.textContent || ''} · seed ${card.dataset.seed}` : '';
-    const close = () => { box.remove(); document.removeEventListener('keydown', onKey); link.focus(); };
-    const onKey = (ev) => { if (ev.key === 'Escape') close(); };
-    box.addEventListener('click', (ev) => {
-        if (ev.target === box || ev.target.closest('.lightbox-close') || ev.target.closest('[data-act]')) close();
-    });
-    document.addEventListener('keydown', onKey);
-    document.body.appendChild(box);
-    box.querySelector('.lightbox-close').focus();
-});
+// STU-UX1: the lightbox and the details drawer live in lightbox.js and library-ui.js.
 
 // GPU-03: "Studio runs on" (Kompanion's setting) in the header; only the studio admin can change it.
 async function loadStudioTarget() {
