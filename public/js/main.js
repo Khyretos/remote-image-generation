@@ -288,7 +288,7 @@ function updateRatingOptions() {
 async function submitImage(count) {
     const prompt = promptInput.value.trim();
     if (!prompt) {
-        showError("Please enter a prompt.");
+        fieldError(promptInput, 'Describe what to make first.');
         return;
     }
     
@@ -351,7 +351,7 @@ function setupFormSubmit() {
         
         const prompt = document.getElementById('video-prompt').value.trim();
         if (!prompt) {
-            showError("Please describe the motion.");
+            fieldError(document.getElementById('video-prompt'), 'Describe the motion first.');
             return;
         }
 
@@ -409,7 +409,7 @@ function setupFormSubmit() {
         
         const style = document.getElementById('music-style').value.trim();
         if (!style) {
-            showError("Please enter style tags.");
+            fieldError(document.getElementById('music-style'), 'Add at least one style tag.');
             return;
         }
 
@@ -462,7 +462,7 @@ function setupFormSubmit() {
         
         const desc = document.getElementById('sfx-desc').value.trim();
         if (!desc) {
-            showError("Please enter a description.");
+            fieldError(document.getElementById('sfx-desc'), 'Describe the sound first.');
             return;
         }
 
@@ -700,23 +700,17 @@ function deleteLater(ids) {
         picked.delete(id);
     }
     syncPicks();
-    const toast = document.createElement('div');
-    toast.className = 'undo-toast';
-    toast.setAttribute('role', 'status');
-    toast.innerHTML = `<span>${ids.length === 1 ? 'Deleted.' : `${ids.length} deleted.`}</span><button type="button" class="secondary-btn">Undo</button>`;
-    toast.querySelector('button').addEventListener('click', () => {
-        if (pendingDelete?.toast !== toast) return;
+    const note = toast(ids.length === 1 ? 'Deleted.' : `${ids.length} deleted.`, { action: 'Undo', timeout: 0, onAction: () => {
+        if (pendingDelete?.toast !== note) return;
         clearTimeout(pendingDelete.timer);
         pendingDelete = null;
-        toast.remove();
         for (const id of ids) {
             const card = jobsList.querySelector(`[data-prompt-id="${CSS.escape(id)}"]`);
             if (card) card.hidden = false;
         }
         renderLibraryTools();
-    });
-    document.body.append(toast);
-    pendingDelete = { ids, toast, timer: setTimeout(flushDelete, 10000) };
+    }});
+    pendingDelete = { ids, toast: note, timer: setTimeout(flushDelete, 10000) };
 }
 
 function flushDelete() {
@@ -734,7 +728,7 @@ function flushDelete() {
                 const card = jobsList.querySelector(`[data-prompt-id="${CSS.escape(id)}"]`);
                 if (card) card.hidden = false;
             }
-            if (r.skipped.length) alert(`${r.skipped.length} could not be deleted: still being made, or Kompanion did not answer.`);
+            if (r.skipped.length) toast(`${r.skipped.length} could not be deleted: still being made, or Kompanion did not answer.`, { kind: 'error' });
             renderLibraryTools();
         })
         .catch(err => {
@@ -743,7 +737,7 @@ function flushDelete() {
                 if (card) card.hidden = false;
             }
             renderLibraryTools();
-            alert(err.message);
+            toast(err.message, { kind: 'error' });
         });
 }
 window.addEventListener('pagehide', flushDelete);
@@ -779,6 +773,15 @@ document.addEventListener('click', (e) => {
         animateImage(el.dataset.id, el.dataset.file);
     } else if (act === 'clear-failed') {
         deleteLater(visibleCards().filter(c => c.dataset.status === 'error').map(c => c.dataset.promptId));
+    } else if (act === 'retry') {
+        window.redoJob(el.dataset.id);
+    } else if (act === 'loop') {
+        const card = el.closest('.job-card');
+        const video = card?.querySelector('video');
+        if (video) {
+            video.loop = !video.loop;
+            el.setAttribute('aria-pressed', String(video.loop));
+        }
     }
 });
 
@@ -837,12 +840,7 @@ async function makeShot(btn) {
     } catch (x) {
         label.textContent = was;
         btn.title = x.message;
-        const note = document.createElement('div');
-        note.className = 'undo-toast';
-        note.setAttribute('role', 'alert');
-        note.textContent = x.message;
-        document.body.appendChild(note);
-        setTimeout(() => note.remove(), 5000);
+        toast(x.message, { kind: 'error' });
     } finally {
         setTimeout(() => { btn.disabled = false; label.textContent = was; btn.title = was; }, 2500);
     }
@@ -854,6 +852,8 @@ const ICON = {
     animate: '<path d="M7 5v14l11-7z"/>',
     download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     cancel: '<path d="M6 6l12 12M18 6L6 18"/>',
+    retry: '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/>',
+    delete: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
     headshot: '<circle cx="12" cy="9" r="4"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/>',
     cowboy: '<circle cx="12" cy="5" r="2.5"/><path d="M8 21v-9a4 4 0 0 1 8 0v9M8 14h8"/>'
 };
@@ -869,7 +869,7 @@ function cardInner(job) {
     let media = '';
     if (job.images && job.images.length > 0) {
         if (job.kind === 'video') {
-            media = `<video src="${imageUrl(job, job.images[0])}" controls preload="metadata" playsinline></video>`;
+            media = `<video src="${imageUrl(job, job.images[0])}#t=0.1" controls preload="metadata" playsinline></video>`;
         } else {
             media = job.images.map(img => `<a href="${imageUrl(job, img)}" target="_blank" class="job-image-link" data-id="${escapeHtml(job.promptId)}" data-file="${escapeHtml(img.filename)}" data-sub="${escapeHtml(img.subfolder || '')}"><img src="${imageUrl(job, img)}" alt="${escapeHtml(kindLabel)}" loading="lazy"></a>`).join('');
         }
@@ -882,23 +882,30 @@ function cardInner(job) {
     let actions = '';
     if (job.status === 'running' || job.status === 'queued') {
         actions = iconBtn('cancel', 'Cancel', `data-id="${escapeHtml(job.promptId)}"`);
+    } else if (job.status === 'error' || job.status === 'cancelled') {
+        const shortText = escapeHtml(shortReason(job.error));
+        const fullText = escapeHtml(job.error || '');
+        actions = (job.status === 'error' ? `<span class="fail-reason" title="${fullText}">${shortText}</span>` : '') +
+            iconBtn('retry', 'Retry', `data-id="${escapeHtml(job.promptId)}"`, 'accent') +
+            iconBtn('delete', 'Delete', `data-id="${escapeHtml(job.promptId)}"`, 'danger');
     } else if (job.status === 'done' && job.kind === 'image' && job.images?.length) {
         const img = job.images[0];
         const at = `data-id="${escapeHtml(job.promptId)}" data-file="${escapeHtml(img.filename)}" data-sub="${escapeHtml(img.subfolder || '')}"`;
         actions = iconBtn('refine', 'Refine', at, 'accent') + (SHEET_PRESETS.has(job.preset) ? iconBtn('headshot', 'Headshot', at) + iconBtn('cowboy', 'Cowboy shot', at) : iconBtn('animate', 'Animate', at))
             + `<a class="act-btn" href="${imageUrl(job, img, '&download=1')}" download title="Download"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>Download</span></a>`;
     } else if (job.status === 'done' && job.kind === 'video' && job.images?.length) {
-        actions = `<a class="act-btn" href="${imageUrl(job, job.images[0], '&download=1')}" title="Download MP4"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>MP4</span></a>`;
+        actions = `<button type="button" class="act-btn" data-act="loop" aria-pressed="false" title="Loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>Loop</span></button>` +
+            `<a class="act-btn" href="${imageUrl(job, job.images[0], '&download=1')}" download title="Download MP4"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>MP4</span></a>`;
     } else if (job.status === 'done' && job.files?.length) {
         const f = (n) => `/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(n)}`;
-        actions = `<audio controls preload="none" src="${f(job.files[0].name)}"></audio>
-            <a class="act-btn" href="${f(job.files[0].name)}&download=1" title="Download OGG"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>OGG</span></a>
-            <a class="act-btn" href="${f(job.files[1]?.name || job.files[0].name)}&download=1" title="Download WAV"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>WAV</span></a>`;
+        actions = `<div class="wave-player" data-src="${f(job.files[0].name)}"><button type="button" class="wave-play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 5v14l11-7z"/><path class="i-pause" d="M8 5v14M16 5v14"/></svg></button><canvas class="wave" aria-hidden="true"></canvas><span class="wave-time">0:00</span><audio preload="none" src="${f(job.files[0].name)}"></audio></div>
+            <a class="act-btn" href="${f(job.files[0].name)}&download=1" download title="Download OGG"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>OGG</span></a>
+            <a class="act-btn" href="${f(job.files[1]?.name || job.files[0].name)}&download=1" download title="Download WAV"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>WAV</span></a>`;
     }
 
     const prompt = job.prompt || '';
     return `
-        ${media ? `<div class="job-thumb job-images count-${Math.min(job.images?.length || 1, 3)}${(job.kind !== 'video' && job.images?.length > 0) ? ' is-loading' : ''}">${media}${job.status === 'running' || job.status === 'queued' ? ringHtml(job.progress) : ''}</div>` : ''}
+        ${media ? `<div class="job-thumb job-images count-${Math.min(job.images?.length || 1, 3)}${(job.kind !== 'video' && job.images?.length > 0) ? ' is-loading' : ''}">${media}${job.status === 'running' || job.status === 'queued' ? ringHtml(job.progress) : ''}${queueInfoHtml(job)}</div>` : ''}
         ${SHEET_PRESETS.has(job.preset) ? shotsHtml(job) : ''}
         <div class="job-body">
             <div class="job-header">${headerHtml(job, kindLabel)}</div>
@@ -961,7 +968,7 @@ function cancelJob(promptId) {
             if (!res.ok) throw new Error('Cancel failed');
             loadJobs();
         })
-        .catch(err => alert(err.message));
+        .catch(err => toast(err.message, { kind: 'error' }));
 }
 
 // Helpers
@@ -1028,7 +1035,9 @@ function getRelativeTime(timestamp) {
 function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
-    return div.innerHTML;
+    return div.innerHTML
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 // Animate Image Logic
