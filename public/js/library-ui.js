@@ -96,7 +96,7 @@
     }
 
     function handleListClick(e) {
-        if (e.target.closest('a') || e.target.closest('button') || e.target.closest('input') || e.target.closest('select') || e.target.closest('textarea') || e.target.closest('audio') || e.target.closest('video') || e.target.closest('label') || e.target.closest('summary') || e.target.closest('.job-image-link')) {
+        if (e.target.closest('a') || e.target.closest('button') || e.target.closest('input') || e.target.closest('select') || e.target.closest('textarea') || e.target.closest('audio') || e.target.closest('video') || e.target.closest('label') || e.target.closest('summary') || e.target.closest('.job-image-link') || e.target.closest('.wave-player')) {
             return;
         }
         const card = e.target.closest('.job-card');
@@ -132,14 +132,37 @@
     function redo(id) {
         const job = jobsById.get(id);
         if (!job) return;
-        switchTab('image');
-        const presetBtn = document.querySelector(`.preset-btn[data-preset="${CSS.escape(job.preset || '')}"]`);
-        if (presetBtn) presetBtn.click();
-        document.getElementById('prompt-input').value = job.prompt || '';
-        const inputEvent = new Event('input', { bubbles: true });
-        document.getElementById('prompt-input').dispatchEvent(inputEvent);
-        document.getElementById('generate-btn').focus();
+
+        if (job.kind === 'music') {
+            switchTab('music');
+            document.getElementById('music-style').value = job.prompt || '';
+            const inputEvent = new Event('input', { bubbles: true });
+            document.getElementById('music-style').dispatchEvent(inputEvent);
+            document.getElementById('generate-btn-music').focus();
+        } else if (job.kind === 'sfx') {
+            switchTab('sfx');
+            document.getElementById('sfx-desc').value = job.prompt || '';
+            const inputEvent = new Event('input', { bubbles: true });
+            document.getElementById('sfx-desc').dispatchEvent(inputEvent);
+            document.getElementById('generate-btn-sfx').focus();
+        } else if (job.kind === 'video') {
+            switchTab('video');
+            document.getElementById('video-prompt').value = job.prompt || '';
+            const inputEvent = new Event('input', { bubbles: true });
+            document.getElementById('video-prompt').dispatchEvent(inputEvent);
+            document.getElementById('generate-btn-video').focus();
+        } else {
+            switchTab('image');
+            const presetBtn = document.querySelector(`.preset-btn[data-preset="${CSS.escape(job.preset || '')}"]`);
+            if (presetBtn) presetBtn.click();
+            document.getElementById('prompt-input').value = job.prompt || '';
+            const inputEvent = new Event('input', { bubbles: true });
+            document.getElementById('prompt-input').dispatchEvent(inputEvent);
+            document.getElementById('generate-btn').focus();
+        }
     }
+
+    window.redoJob = redo;
 
     function handleTryExampleClick(e) {
         if (e.target.closest('.try-example')) {

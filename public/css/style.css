@@ -428,12 +428,7 @@ output { font-weight: 600; color: var(--accent); margin-left: 6px; }
 }
 .lightbox :focus-visible { outline-color: var(--orange); }
 
-.undo-toast {
-    position: fixed; left: 50%; bottom: 20px; z-index: 40; transform: translateX(-50%);
-    display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 16px;
-    background: var(--surface-3); color: var(--text); border-radius: var(--radius); box-shadow: var(--shadow);
-}
-.undo-toast .secondary-btn { padding: 6px 12px; }
+
 .reconnecting { display: none; }
 .reconnecting.visible { display: block; position: fixed; bottom: 16px; left: 16px; padding: 8px 12px; border-radius: 8px; background: var(--surface-3); }
 

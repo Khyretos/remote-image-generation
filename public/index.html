@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="/css/style.css">
     <link rel="stylesheet" href="/css/ux1.css">
     <link rel="stylesheet" href="/css/ux1-cards.css">
+    <link rel="stylesheet" href="/css/ux2-forms.css">
+    <link rel="stylesheet" href="/css/ux2.css">
 </head>
 <body>
     <header class="header">
@@ -43,29 +45,35 @@
         <section id="panel-image" class="form-panel tab-panel active" role="tabpanel" aria-labelledby="tab-image">
             <form id="generate-form" novalidate>
                 <!-- Preset Selection -->
+                <fieldset class="field-group">
+                    <legend>What to make</legend>
                 <div class="preset-group">
                     <div class="preset-toggles" role="radiogroup" aria-label="Type">
                         <button type="button" class="preset-btn active" data-preset="oc" role="radio" aria-checked="true" aria-label="OC sheet - Front, side and back views of your hero">
                             <span class="preset-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></span>
                             <span class="preset-label">OC sheet</span>
                         </button>
-                        <button type="button" class="preset-btn" data-preset="portrait" role="radio" aria-label="VN portrait - Upper-body character for visual novels">
+                        <button type="button" class="preset-btn" data-preset="portrait" role="radio" aria-checked="false" aria-label="VN portrait - Upper-body character for visual novels">
                             <span class="preset-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 18a4 4 0 0 1 8 0"/></svg></span>
                             <span class="preset-label">VN portrait</span>
                         </button>
-                        <button type="button" class="preset-btn" data-preset="scene" role="radio" aria-label="VN scene - Wide scene with background">
+                        <button type="button" class="preset-btn" data-preset="scene" role="radio" aria-checked="false" aria-label="VN scene - Wide scene with background">
                             <span class="preset-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg></span>
                             <span class="preset-label">VN scene</span>
                         </button>
                     </div>
                     <p id="type-hint" class="type-hint" aria-live="polite"></p>
                 </div>
+                </fieldset>
 
                 <!-- Prompt Input -->
+                <fieldset class="field-group">
+                    <legend>Describe it</legend>
                 <div class="input-group">
                     <label for="prompt-input">Prompt</label>
-                    <textarea id="prompt-input" rows="3" maxlength="2000" placeholder="Describe your character: armour, colours, hair, weapon, powers..."></textarea>
+                    <textarea id="prompt-input" rows="3" maxlength="2000" placeholder="Describe your character: armour, colours, hair, weapon, powers..." aria-describedby="prompt-hint"></textarea>
                     <div class="char-counter"><span id="char-count">0</span>/2000</div>
+                    <p class="field-hint" id="prompt-hint">Name the character first, then clothes, colours and pose. Commas between ideas work best.</p>
                 </div>
 
                 <!-- STU-R2: the OC sheet's face-fix prompt and background -->
@@ -90,12 +98,13 @@
                         </div>
                     </div>
                 </div>
+                </fieldset>
 
                 <!-- KS-02: sizes of Kompanion's types -->
-                <div id="size-group" class="input-group">
-                    <span class="group-label" id="size-label">Size</span>
+                <fieldset id="size-group" class="field-group">
+                    <legend id="size-label">Size</legend>
                     <div id="size-toggles" class="size-toggles" role="radiogroup" aria-labelledby="size-label"></div>
-                </div>
+                </fieldset>
 
                 <!-- KS-04: Kompanion's licence warning for the chosen type (warns, never blocks) -->
                 <p id="licence-warning" class="licence-warning" hidden></p>
@@ -218,7 +227,8 @@
                 <!-- Video Prompt -->
                 <div class="input-group">
                     <label for="video-prompt">Motion Description</label>
-                    <textarea id="video-prompt" rows="3" placeholder="Describe the motion: who moves, how, camera, lighting..."></textarea>
+                    <textarea id="video-prompt" rows="3" placeholder="Describe the motion: who moves, how, camera, lighting..." aria-describedby="video-prompt-hint"></textarea>
+                    <p class="field-hint" id="video-prompt-hint">Say who moves and how, then what the camera does.</p>
                 </div>
 
                 <!-- Duration & Size -->
@@ -277,7 +287,8 @@
                 <!-- Style Tags -->
                 <div class="input-group">
                     <label for="music-style">Style Tags (comma-separated)</label>
-                    <input type="text" id="music-style" placeholder="chiptune, upbeat, 8-bit, boss battle">
+                    <input type="text" id="music-style" placeholder="chiptune, upbeat, 8-bit, boss battle" aria-describedby="music-style-hint">
+                    <p class="field-hint" id="music-style-hint">Genre, mood and instruments, separated by commas.</p>
                 </div>
 
                 <!-- Lyrics -->
@@ -319,7 +330,8 @@
                 <!-- Description -->
                 <div class="input-group">
                     <label for="sfx-desc">Description</label>
-                    <textarea id="sfx-desc" rows="3" placeholder="A short retro 8-bit jump sound"></textarea>
+                    <textarea id="sfx-desc" rows="3" placeholder="A short retro 8-bit jump sound" aria-describedby="sfx-desc-hint"></textarea>
+                    <p class="field-hint" id="sfx-desc-hint">What makes the sound and how it feels: short, soft, metallic, far away.</p>
                 </div>
 
                 <!-- Duration & Seed -->
@@ -362,6 +374,7 @@
             
             <div class="jobs-head">
                 <h2>Your library</h2>
+                <div class="library-search"><label for="library-search" class="sr-only">Search your library</label><input type="search" id="library-search" placeholder="Search (Ctrl+K)" autocomplete="off"></div>
                 <div id="jobs-tools" class="jobs-tools" role="group" aria-label="Library actions"></div>
             </div>
             <div id="jobs-list" class="jobs-list">
@@ -371,11 +384,18 @@
 
         <!-- STU-UX1: one item's details (prompt, seed, actions) beside the library; a sheet on small screens -->
         <aside id="details-drawer" class="details-drawer" aria-label="Details" hidden></aside>
+        <dialog id="keymap" class="keymap" aria-labelledby="keymap-title"><h2 id="keymap-title">Keyboard shortcuts</h2><dl class="keymap-list"><dt><kbd>Ctrl</kbd> + <kbd>K</kbd></dt><dd>Search your library</dd><dt><kbd>?</kbd></dt><dd>Show this list</dd><dt><kbd>Enter</kbd></dt><dd>Open a picture's details</dd><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Previous or next picture</dd><dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Zoom in or out</dd><dt><kbd>Esc</kbd></dt><dd>Close</dd></dl><button type="button" class="secondary-btn keymap-close">Close</button></dialog>
     </main>
 
+    <script src="/js/queue.js"></script>
+    <script src="/js/toast.js"></script>
+    <script src="/js/forms.js"></script>
+    <script src="/js/segmented.js"></script>
     <script src="/js/main.js"></script>
     <script src="/js/refine.js"></script>
     <script src="/js/library-ui.js"></script>
     <script src="/js/lightbox.js"></script>
+    <script src="/js/players.js"></script>
+    <script src="/js/keys.js"></script>
 </body>
 </html>

@@ -62,12 +62,12 @@ const deletes = [];
       assert.strictEqual(await page.locator('[data-act="clear-failed"]').textContent(), 'Clear failed (2)');
       await page.click('[data-act="clear-failed"]');
       assert.strictEqual(await visible(), 2);
-      await page.click('.undo-toast button');
+      await page.click('.toast-stack .toast button');
       assert.strictEqual(await visible(), 4);
       // Delete one: gone for real after 10 s.
       await page.click('[data-act="delete"][data-id="d2"]');
       assert.strictEqual(await visible(), 3);
-      await page.waitForSelector('.undo-toast', { state: 'detached', timeout: 12000 });
+      await page.waitForSelector('.toast-stack .toast[role="status"]', { state: 'detached', timeout: 12000 });
       await page.waitForFunction(() => !document.querySelector('[data-prompt-id="d2"]'), null, { timeout: 4000 });
       assert.ok(!fs.existsSync(path.join(gen, 'images', 'd2.png')), 'd2.png still on disk');
       // Pick both failed jobs and delete them from the bar.
@@ -75,7 +75,7 @@ const deletes = [];
       await page.click('[data-act="pick"][data-id="f2"]');
       assert.strictEqual(await page.locator('[data-act="delete-picked"]').textContent(), 'Delete 2');
       await page.click('[data-act="delete-picked"]');
-      await page.waitForSelector('.undo-toast', { state: 'detached', timeout: 12000 });
+      await page.waitForSelector('.toast-stack .toast[role="status"]', { state: 'detached', timeout: 12000 });
       await page.waitForFunction(() => document.querySelectorAll('.job-card').length === 1, null, { timeout: 4000 });
       await new Promise(r => setTimeout(r, 1500));
       const saved = JSON.parse(fs.readFileSync(path.join(dir, 'jobs.json'), 'utf8')).map(j => j.promptId);
