@@ -142,7 +142,11 @@ async function followKompanion(job) {
   }
   if (job.status === 'done') {
     const outs = job.outputs || [];
-    if (job.kind === 'music' || job.kind === 'sfx') {
+    if (job.kind === 'model') {
+      // 3D-01: the .glb is a file to download, its preview render is the card picture
+      job.files = outs.map((p, n) => ({ name: path.basename(p), mime: 'model/gltf-binary', kompanion: n })).filter(f => f.name.endsWith('.glb'));
+      job.images = outs.map((p, n) => ({ filename: path.basename(p), subfolder: '', kompanion: n })).filter(i => !i.filename.endsWith('.glb'));
+    } else if (job.kind === 'music' || job.kind === 'sfx') {
       job.files = outs.map((p, n) => ({ name: path.basename(p), mime: p.endsWith('.wav') ? 'audio/wav' : 'audio/ogg', kompanion: n }));
     } else {
       job.images = outs.map((p, n) => ({ filename: path.basename(p), subfolder: '', kompanion: n }));
@@ -680,7 +684,7 @@ app.post('/api/refine', refineUpload.fields([{ name: 'source', maxCount: 1 }, { 
       const made = await kompanion.make(req.userEmail, { type: run.r.type, prompt: run.r.prompt, size: run.r.size, rating: run.r.rating, seed, params: run.r.params, source, mask, face, faceWeight: face ? faceWeight : undefined });
       const job = {
         promptId: crypto.randomUUID(),
-        kind: 'image',
+        kind: run.r.type === 'image-to-3d' ? 'model' : 'image',
         user: req.userId,
         email: req.userEmail,
         preset: `refine:${req.body.action}`,

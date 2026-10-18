@@ -569,7 +569,7 @@ function filterJobs(filter) {
         let show = false;
         
         if (filter === 'all') show = true;
-        else if (filter === 'image' && kind === 'image') show = true;
+        else if (filter === 'image' && (kind === 'image' || kind === 'model')) show = true;
         else if (filter === 'video' && kind === 'video') show = true;
         else if (filter === 'audio' && (kind === 'music' || kind === 'sfx')) show = true;
         
@@ -896,6 +896,8 @@ function cardInner(job) {
     } else if (job.status === 'done' && job.kind === 'video' && job.images?.length) {
         actions = `<button type="button" class="act-btn" data-act="loop" aria-pressed="false" title="Loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>Loop</span></button>` +
             `<a class="act-btn" href="${imageUrl(job, job.images[0], '&download=1')}" download title="Download MP4"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.download}</svg><span>MP4</span></a>`;
+    } else if (job.status === 'done' && job.kind === 'model') {
+        actions = modelActionsHtml(job); // 3D-01: the .glb; the preview is the card picture
     } else if (job.status === 'done' && job.files?.length) {
         const f = (n) => `/api/audio-file?id=${encodeURIComponent(job.promptId)}&name=${encodeURIComponent(n)}`;
         actions = `<div class="wave-player" data-src="${f(job.files[0].name)}"><button type="button" class="wave-play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 5v14l11-7z"/><path class="i-pause" d="M8 5v14M16 5v14"/></svg></button><canvas class="wave" aria-hidden="true"></canvas><span class="wave-time">0:00</span><audio preload="none" src="${f(job.files[0].name)}"></audio></div>
@@ -987,7 +989,8 @@ function getKindLabel(kind) {
     const map = { 
         'video': 'Video', 
         'music': 'Music', 
-        'sfx': 'Sound Effect' 
+        'sfx': 'Sound Effect',
+        'model': '3D model' 
     };
     return map[kind] || kind;
 }

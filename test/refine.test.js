@@ -63,3 +63,10 @@ test('the type picker leaves the refine steps out', () => {
   ];
   assert.deepStrictEqual(typeList(rows).map(t => t.id), ['icon']);
 });
+
+// 3D-01: a 3D model (.glb) of the character in a picture, through Kompanion's image-to-3d type.
+test('model3d makes a 3D model from the picture, nothing else to fill in', () => {
+  const r = refineRequest({ action: 'model3d', prompt: '', rating: 'explicit', size: '9000' }, none);
+  assert.deepStrictEqual(r, { type: 'image-to-3d', prompt: '3d model', params: {}, rating: undefined, size: 'square', seed: undefined });
+  assert.throws(() => refineRequest({ action: 'model3d' }, { hasMask: true, hasFace: false }), { message: 'Only Repaint takes a painted area.' });
+});

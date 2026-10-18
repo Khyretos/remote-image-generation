@@ -16,7 +16,9 @@
         headshot: { label: 'Headshot', short: 'Headshot', hint: 'Neck up, with the same face, hair and outfit as the sheet. Works on your OC sheets; for an upload, describe the character.', prompt: 'Describe the character (optional for your sheets)', placeholder: '1boy, moustache, white suit, purple tie, headphones',
             amount: { name: 'likeness', label: 'Outfit likeness', min: 0, max: 1, step: 0.05, value: 0.6 }, rating: true },
         cowboy: { label: 'Cowboy shot', short: 'Cowboy', hint: 'From the thighs up, with the same face, hair and outfit as the sheet. Works on your OC sheets; for an upload, describe the character.', prompt: 'Describe the character (optional for your sheets)', placeholder: '1boy, moustache, white suit, purple tie, headphones',
-            amount: { name: 'likeness', label: 'Outfit likeness', min: 0, max: 1, step: 0.05, value: 0.6 }, rating: true }
+            amount: { name: 'likeness', label: 'Outfit likeness', min: 0, max: 1, step: 0.05, value: 0.6 }, rating: true },
+        // 3D-01: a textured .glb of the character, for Blender and Kompanion's 3D viewer
+        model3d: { label: '3D model', short: '3D model', hint: 'A 3D model (.glb) of the character, coloured from the picture, for Blender and the 3D viewer. Works best on one full-body front view.', prompt: null }
     };
     const ICONS = {
         '4k': '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
@@ -25,7 +27,8 @@
         chibi: '<circle cx="12" cy="9" r="6"/><path d="M8 21v-2a4 4 0 0 1 8 0v2"/>',
         parts: '<rect x="8" y="2" width="8" height="7" rx="2"/><rect x="6" y="11" width="12" height="11" rx="2"/>',
         headshot: '<circle cx="12" cy="9" r="4"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/>',
-        cowboy: '<circle cx="12" cy="5" r="2.5"/><path d="M8 21v-9a4 4 0 0 1 8 0v9M8 14h8"/>'
+        cowboy: '<circle cx="12" cy="5" r="2.5"/><path d="M8 21v-9a4 4 0 0 1 8 0v9M8 14h8"/>',
+        model3d: '<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 12l9-5M12 12v10M12 12L3 7"/>'
     };
     window.refineLabel = (step) => (STEPS[step] ? STEPS[step].short : 'Refined'); // short: it sits in a card badge
 
@@ -71,14 +74,18 @@
         r.innerHTML = ratings.map(v => `<option value="${v}">${v[0].toUpperCase() + v.slice(1)}</option>`).join('');
         r.value = ratings.includes(keep) ? keep : 'general';
         const a = s.amount, range = $('refine-amount');
-        $('refine-amount-label').textContent = a.label;
-        Object.assign(range, { min: a.min, max: a.max, step: a.step });
-        range.value = a.value;
-        showAmount();
+        $('refine-amount-group').hidden = !a; // 3D-01: a 3D model has no slider
+        if (a) {
+            $('refine-amount-label').textContent = a.label;
+            Object.assign(range, { min: a.min, max: a.max, step: a.step });
+            range.value = a.value;
+            showAmount();
+        }
         sync();
     }
     function showAmount() {
         const a = STEPS[step].amount;
+        if (!a) return;
         $('refine-amount-val').textContent = `${$('refine-amount').value}${a.unit || ''}`;
     }
     $('refine-amount').addEventListener('input', showAmount);
@@ -196,7 +203,7 @@
         const fd = new FormData();
         fd.append('action', step);
         if (s.prompt) fd.append('prompt', $('refine-prompt').value.trim());
-        fd.append(s.amount.name, $('refine-amount').value);
+        if (s.amount) fd.append(s.amount.name, $('refine-amount').value);
         if (s.rating) fd.append('rating', $('refine-rating').value);
         if ($('refine-seed').value) fd.append('seed', $('refine-seed').value);
         if (source.upload) fd.append('source', source.upload);
