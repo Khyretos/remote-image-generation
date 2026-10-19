@@ -20,14 +20,14 @@
       if (p.type === 'capsule') {
         const a = P.toScreen(view, p.a), b = P.toScreen(view, p.b), r = p.r * view.s;
         const ab = V.sub(b, a), L = V.len(ab);
-        return { type: 'capsule', a, b, r, d: L > 1e-12 ? V.scale(ab, 1 / L) : [0, 0, 1], L,
+        return { type: 'capsule', part: p.part, a, b, r, d: L > 1e-12 ? V.scale(ab, 1 / L) : [0, 0, 1], L,
           box: [Math.min(a[0], b[0]) - r, Math.max(a[0], b[0]) + r, Math.min(a[1], b[1]) - r, Math.max(a[1], b[1]) + r] };
       }
       const c = P.toScreen(view, p.c), radii = p.radii.map((x) => x * view.s);
       const Mt = V.transpose(V.matMul(Ms, p.rot)); // screen -> ellipsoid axes
       const k = V.matVec(Mt, [0, 0, 1]).map((x, i) => x / radii[i]);
       const big = Math.max(...radii);
-      return { type: 'ellipsoid', c, radii, Mt, k, box: [c[0] - big, c[0] + big, c[1] - big, c[1] + big] };
+      return { type: 'ellipsoid', part: p.part, c, radii, Mt, k, box: [c[0] - big, c[0] + big, c[1] - big, c[1] + big] };
     });
   }
 
@@ -91,6 +91,6 @@
     return img;
   }
 
-  const api = { render, primitives };
+  const api = { render, primitives, toScreenShapes, hit };
   if (NS) NS.depth = api; else module.exports = api;
 })();

@@ -70,7 +70,7 @@ test('POST /pose/render returns OpenPose and depth PNGs, the keypoints and the v
   try {
     const r = await call('POST', '/pose/render', { view: { width: 256, height: 384, yaw: 20 } });
     assert.strictEqual(r.status, 200);
-    for (const k of ['openpose', 'depth']) {
+    for (const k of ['openpose', 'depth', 'parts']) {
       assert.match(r.body[k], /^data:image\/png;base64,/);
       const png = Buffer.from(r.body[k].split(',')[1], 'base64');
       assert.strictEqual(png.readUInt32BE(16), 256);
@@ -110,6 +110,8 @@ test('saved poses: per user, with provenance and their pictures', async () => {
     assert.strictEqual(r.type, 'image/png');
     assert.strictEqual(r.body.readUInt32BE(16), 512);
     r = await call('GET', `/poses/${id}/depth.png`);
+    assert.strictEqual(r.type, 'image/png');
+    r = await call('GET', `/poses/${id}/parts.png`); // STU-PE3
     assert.strictEqual(r.type, 'image/png');
     r = await call('GET', `/poses/${id}/keypoints.json`);
     assert.strictEqual(r.body.canvas_width, 512);

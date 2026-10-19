@@ -145,6 +145,10 @@ function main(argv, io = { out: s => process.stdout.write(s), err: s => process.
       const depthPath = path.join(outDir, 'depth.png');
       fs.writeFileSync(depthPath, renderResult.depth);
 
+      // Write parts.png (STU-PE3: one flat colour per body part)
+      const partsPath = path.join(outDir, 'parts.png');
+      fs.writeFileSync(partsPath, renderResult.parts);
+
       // Write keypoints.json
       const keypointsPath = path.join(outDir, 'keypoints.json');
       fs.writeFileSync(keypointsPath, JSON.stringify(renderResult.keypoints, null, 2));
@@ -152,6 +156,7 @@ function main(argv, io = { out: s => process.stdout.write(s), err: s => process.
       // Print paths to stderr
       io.err(`${openposePath}\n`);
       io.err(`${depthPath}\n`);
+      io.err(`${partsPath}\n`);
       io.err(`${keypointsPath}\n`);
     }
 

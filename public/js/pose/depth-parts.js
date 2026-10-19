@@ -14,13 +14,13 @@
       const at = (joint, rest) => V.add(w.pos[joint], V.matVec(w.rot[joint], V.sub(rest, S.byName[joint].rest)));
       const pos = (joint) => w.pos[joint];
 
-      // Ellipsoids
+      // Ellipsoids. STU-PE3: every shape names its body part (for the part-colour map, partmap.js).
       if (w.rot) {
-        parts.push({ type: 'ellipsoid', c: at('head', [0, 0, 1.68]), rot: w.rot.head, radii: [0.088, 0.10, 0.118] });
-        parts.push({ type: 'ellipsoid', c: at('head', [0, -0.105, 1.66]), rot: w.rot.head, radii: [0.016, 0.02, 0.02] });
-        parts.push({ type: 'ellipsoid', c: at('chest', [0, -0.02, 1.33]), rot: w.rot.chest, radii: [0.165, 0.105, 0.17] });
-        parts.push({ type: 'ellipsoid', c: at('spine', [0, -0.005, 1.13]), rot: w.rot.spine, radii: [0.135, 0.09, 0.13] });
-        parts.push({ type: 'ellipsoid', c: at('pelvis', [0, 0, 0.98]), rot: w.rot.pelvis, radii: [0.155, 0.10, 0.11] });
+        parts.push({ type: 'ellipsoid', c: at('head', [0, 0, 1.68]), rot: w.rot.head, radii: [0.088, 0.10, 0.118], part: 'head' });
+        parts.push({ type: 'ellipsoid', c: at('head', [0, -0.105, 1.66]), rot: w.rot.head, radii: [0.016, 0.02, 0.02], part: 'head' });
+        parts.push({ type: 'ellipsoid', c: at('chest', [0, -0.02, 1.33]), rot: w.rot.chest, radii: [0.165, 0.105, 0.17], part: 'chest' });
+        parts.push({ type: 'ellipsoid', c: at('spine', [0, -0.005, 1.13]), rot: w.rot.spine, radii: [0.135, 0.09, 0.13], part: 'abdomen' });
+        parts.push({ type: 'ellipsoid', c: at('pelvis', [0, 0, 0.98]), rot: w.rot.pelvis, radii: [0.155, 0.10, 0.11], part: 'pelvis' });
       } else {
         return parts;
       }
@@ -28,28 +28,28 @@
       // Capsules
       const sides = ['l', 'r'];
       const segments = [
-        { from: 'shoulder', to: 'elbow', r: 0.046 },
-        { from: 'elbow', to: 'wrist', r: 0.038 },
-        { from: 'hip', to: 'knee', r: 0.075 },
-        { from: 'knee', to: 'ankle', r: 0.055 },
-        { from: 'ankle', to: 'toe', r: 0.04 },
+        { from: 'shoulder', to: 'elbow', r: 0.046, part: 'upper_arm' },
+        { from: 'elbow', to: 'wrist', r: 0.038, part: 'forearm' },
+        { from: 'hip', to: 'knee', r: 0.075, part: 'thigh' },
+        { from: 'knee', to: 'ankle', r: 0.055, part: 'shin' },
+        { from: 'ankle', to: 'toe', r: 0.04, part: 'foot' },
       ];
 
       // Neck
-      parts.push({ type: 'capsule', a: pos('neck'), b: pos('head'), r: 0.048 });
+      parts.push({ type: 'capsule', a: pos('neck'), b: pos('head'), r: 0.048, part: 'neck' });
 
       // Limbs and palms
       for (const s of sides) {
         for (const seg of segments) {
           const f = `${s}_${seg.from}`;
           const t = `${s}_${seg.to}`;
-          parts.push({ type: 'capsule', a: pos(f), b: pos(t), r: seg.r });
+          parts.push({ type: 'capsule', a: pos(f), b: pos(t), r: seg.r, part: `${s}_${seg.part}` });
         }
 
         // Palm segments
         const palmPoints = [`${s}_thumb_cmc`, `${s}_index_mcp`, `${s}_middle_mcp`, `${s}_ring_mcp`, `${s}_pinky_mcp`];
         for (const p of palmPoints) {
-          parts.push({ type: 'capsule', a: pos(`${s}_wrist`), b: pos(p), r: 0.012 });
+          parts.push({ type: 'capsule', a: pos(`${s}_wrist`), b: pos(p), r: 0.012, part: `${s}_hand` });
         }
       }
 
@@ -67,7 +67,7 @@
           for (let i = 0; i < fd.points.length - 1; i++) {
             const p1 = `${side}_${fd.points[i]}`;
             const p2 = `${side}_${fd.points[i + 1]}`;
-            parts.push({ type: 'capsule', a: pos(p1), b: pos(p2), r: fd.r });
+            parts.push({ type: 'capsule', a: pos(p1), b: pos(p2), r: fd.r, part: `${side}_hand` });
           }
         }
       }

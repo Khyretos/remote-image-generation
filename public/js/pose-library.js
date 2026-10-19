@@ -39,6 +39,7 @@
     saveBtn: document.getElementById('pose-save'),
     dlOpen: document.getElementById('pose-dl-openpose'),
     dlDepth: document.getElementById('pose-dl-depth'),
+    dlParts: document.getElementById('pose-dl-parts'),
     listContainer: document.getElementById('pose-library'),
   };
 
@@ -69,7 +70,7 @@
 
   async function downloadPNG(kind) {
     try {
-      const blob = await stage.exportPNG(kind);
+      const blob = await KKPoseEditor.stage.exportPNG(kind); // was the undefined stage: every PNG download failed since PE1 (lesson 417)
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       const name = els.nameInput.value.trim() || 'pose';
@@ -195,6 +196,7 @@
   els.saveBtn.addEventListener('click', savePose);
   els.dlOpen.addEventListener('click', () => downloadPNG('openpose'));
   els.dlDepth.addEventListener('click', () => downloadPNG('depth'));
+  els.dlParts.addEventListener('click', () => downloadPNG('parts'));
 
   els.listContainer.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]');

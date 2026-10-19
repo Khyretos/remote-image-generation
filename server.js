@@ -9,6 +9,7 @@ const { Gpu } = require('./lib/gpu');
 const { Kompanion, presetType, sizeName, videoFrames, importPayload, runJob, typeList, presetWarnings } = require('./lib/kompanion');
 const poseApi = require('./lib/pose-api').poseRouter;
 const animApi = require('./lib/anim-api').animRouter;
+const { posecheckRouter } = require('./lib/posecheck-api'); // STU-PE3: pose check
 const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
@@ -88,6 +89,8 @@ const upload = multer({
 });
 
 // --- Middleware ---
+// STU-PE3: a generated picture travels as a data URL in the pose check (a 832x1216 PNG is about 2 MB)
+app.use('/api/pose/check', express.json({ limit: '25mb' }));
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -220,6 +223,8 @@ const DATA_DIR = process.env.DATA_DIR || '/data';
 app.use('/api', poseApi({ dataDir: DATA_DIR }));
 // STU-PE2: clips (key poses on a timeline): sample, BVH/.glb/sprite strip/OpenPose frame exports, saved clips
 app.use('/api', animApi({ dataDir: DATA_DIR }));
+// STU-PE3: pose check (a generated picture or its OpenPose keypoints against the pose; DWPose via POSE_DETECT_URL)
+app.use('/api', posecheckRouter({ detectUrl: process.env.POSE_DETECT_URL || '' }));
 const JOBS_FILE = path.join(DATA_DIR, 'jobs.json');
 let saveTimer = null;
 function saveJobs() {

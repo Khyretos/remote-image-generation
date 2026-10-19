@@ -19,6 +19,8 @@ services:
       # the user's folder by e-mail); KOMPANION_JOBS=off sends them straight to the GPU PC as before.
       - KOMPANION_JOBS=${KOMPANION_JOBS:-on}
       - STUDIO_ADMINS=${STUDIO_ADMINS}              # e-mails that may change where the studio runs
+      # STU-PE3: the pose check reads poses from pictures with DWPose in Kompanion's anatomy service
+      - POSE_DETECT_URL=http://anatomy:8000
       - TZ=Europe/Amsterdam
     volumes:
       - ./data:/data                              # jobs.json (the library survives restarts)
@@ -26,8 +28,12 @@ services:
     mem_limit: 512m
     networks:
       - outside
+      - kompanion                                 # STU-PE3: reaches the anatomy service
 
 networks:
   outside:
     external: true
     name: nginx-reverse-proxy_default
+  kompanion:
+    external: true
+    name: kreative-kompanion_default

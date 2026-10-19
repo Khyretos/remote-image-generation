@@ -1,0 +1,65 @@
+/* public/css/check.css: STU-PE3 "Check a picture" in the Pose tab (palette tokens from style.css) */
+
+.pose-check {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  min-width: 0;
+}
+
+.check-overlay {
+  display: block;
+  width: 100%;
+  max-width: 384px;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.check-overlay[hidden] {
+  display: none;
+}
+
+.check-summary {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.check-bones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check-bones li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.check-bones li[data-status="ok"] {
+  border-left-color: var(--border);
+}
+
+.check-bones li[data-status="wrong"] {
+  border-left-color: var(--accent);
+  font-weight: 600;
+}
+
+.check-bones li[data-status="missing"],
+.check-bones li[data-status="skip"] {
+  color: var(--text-2);
+}
