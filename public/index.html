@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="/css/ux2-forms.css">
     <link rel="stylesheet" href="/css/ux2.css">
     <link rel="stylesheet" href="/css/pose.css">
+    <link rel="stylesheet" href="/css/anim.css">
 </head>
 <body>
     <header class="header">
@@ -299,6 +300,62 @@
                     <span class="group-label">My poses</span>
                     <div id="pose-library" class="pose-library"></div>
                 </div>
+                <!-- STU-PE2: key poses on a timeline, played and exported as BVH, .glb, an OpenPose sprite strip or OpenPose frames -->
+                <section id="pose-anim" class="pose-anim" aria-labelledby="pose-anim-title">
+                    <h3 id="pose-anim-title" class="group-label">Animation</h3>
+                    <div class="pose-chips">
+                        <button type="button" class="chip anim-chip" id="anim-walk">Walk cycle</button>
+                        <button type="button" class="ghost-btn" id="anim-new">New clip</button>
+                    </div>
+                    <div id="anim-timeline" class="anim-timeline" role="group" aria-label="Key poses on the timeline"></div>
+                    <div class="anim-time-row">
+                        <button type="button" class="ghost-btn" id="anim-play" aria-pressed="false">Play</button>
+                        <input type="range" id="anim-time" min="0" max="1" step="any" value="0" aria-label="Time">
+                        <output id="anim-time-val" for="anim-time">0.00 s</output>
+                    </div>
+                    <div class="anim-keys">
+                        <button type="button" class="ghost-btn" id="anim-add">Add key</button>
+                        <button type="button" class="ghost-btn" id="anim-remove" disabled>Remove key</button>
+                        <label for="anim-ease">Ease</label>
+                        <select id="anim-ease">
+                            <option value="linear">Linear</option>
+                            <option value="ease-in">Ease in</option>
+                            <option value="ease-out">Ease out</option>
+                            <option value="ease-in-out" selected>Ease in and out</option>
+                            <option value="step">Hold</option>
+                        </select>
+                    </div>
+                    <div class="anim-settings">
+                        <div class="input-group">
+                            <label for="anim-fps">Frames per second</label>
+                            <select id="anim-fps"><option value="8">8</option><option value="12">12</option><option value="24" selected>24</option><option value="30">30</option></select>
+                        </div>
+                        <div class="input-group">
+                            <label for="anim-length">Length (s)</label>
+                            <input type="number" id="anim-length" min="0.25" max="60" step="0.25" value="1">
+                        </div>
+                        <label class="check-row"><input type="checkbox" id="anim-loop" checked> Loop</label>
+                    </div>
+                    <div class="anim-export">
+                        <button type="button" class="ghost-btn" id="anim-dl-bvh">BVH</button>
+                        <button type="button" class="ghost-btn" id="anim-dl-glb">.glb</button>
+                        <button type="button" class="ghost-btn" id="anim-dl-strip">Sprite strip</button>
+                        <button type="button" class="ghost-btn" id="anim-dl-frames">OpenPose frames</button>
+                        <label class="check-row"><input type="checkbox" id="anim-hands"> Hands</label>
+                    </div>
+                    <div class="action-area anim-save">
+                        <div class="input-group">
+                            <label for="anim-name">Clip name</label>
+                            <input type="text" id="anim-name" maxlength="80" placeholder="Hero walk">
+                        </div>
+                        <button type="button" id="anim-save" class="primary-btn">Save clip</button>
+                        <div id="error-msg-anim" role="alert" class="error-text"></div>
+                    </div>
+                    <div class="input-group">
+                        <span class="group-label">My clips</span>
+                        <div id="anim-library" class="pose-library anim-library"></div>
+                    </div>
+                </section>
             </div>
         </section>
 
@@ -490,8 +547,13 @@
     <script src="/js/pose/draw-openpose.js"></script>
     <script src="/js/pose/depth-parts.js"></script>
     <script src="/js/pose/depth.js"></script>
+    <script src="/js/pose/quat.js"></script>
+    <script src="/js/pose/anim.js"></script>
+    <script src="/js/pose/clips.js"></script>
     <script src="/js/pose-stage.js"></script>
     <script src="/js/pose-panel.js"></script>
     <script src="/js/pose-library.js"></script>
+    <script src="/js/pose-anim.js"></script>
+    <script src="/js/anim-library.js"></script>
 </body>
 </html>
