@@ -7,6 +7,7 @@ const { Comfy } = require('./lib/comfy');
 const { buildVideo } = require('./lib/video');
 const { Gpu } = require('./lib/gpu');
 const { Kompanion, presetType, sizeName, videoFrames, importPayload, runJob, typeList, presetWarnings } = require('./lib/kompanion');
+const poseApi = require('./lib/pose-api').poseRouter;
 const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
@@ -214,6 +215,8 @@ setInterval(async () => {
 // Helper to notify all SSE clients for a specific user's job
 // Jobs survive restarts: saved to DATA_DIR/jobs.json a second after the last change
 const DATA_DIR = process.env.DATA_DIR || '/data';
+// STU-PE1: pose editor API (ops, OpenPose/depth renders, saved poses with provenance)
+app.use('/api', poseApi({ dataDir: DATA_DIR }));
 const JOBS_FILE = path.join(DATA_DIR, 'jobs.json');
 let saveTimer = null;
 function saveJobs() {

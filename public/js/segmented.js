@@ -107,7 +107,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    const selectors = ['#rating-select', '#refine-rating', '#video-size'];
+    const selectors = ['#rating-select', '#refine-rating', '#video-size', '#pose-show'];
     selectors.forEach((sel) => {
       const el = document.querySelector(sel);
       if (el) segmented(el);

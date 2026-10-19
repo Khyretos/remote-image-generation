@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/css/ux1-cards.css">
     <link rel="stylesheet" href="/css/ux2-forms.css">
     <link rel="stylesheet" href="/css/ux2.css">
+    <link rel="stylesheet" href="/css/pose.css">
 </head>
 <body>
     <header class="header">
@@ -36,6 +37,7 @@
         <nav class="tabs-nav" role="tablist" aria-label="What to make">
             <button type="button" class="tab-btn active" data-tab="image" role="tab" aria-selected="true" aria-controls="panel-image">Image</button>
             <button type="button" class="tab-btn" data-tab="refine" role="tab" aria-selected="false" aria-controls="panel-refine">Refine</button>
+            <button type="button" class="tab-btn" data-tab="pose" role="tab" aria-selected="false" aria-controls="panel-pose">Pose</button>
             <button type="button" class="tab-btn" data-tab="video" role="tab" aria-selected="false" aria-controls="panel-video">Video</button>
             <button type="button" class="tab-btn" data-tab="music" role="tab" aria-selected="false" aria-controls="panel-music">Music</button>
             <button type="button" class="tab-btn" data-tab="sfx" role="tab" aria-selected="false" aria-controls="panel-sfx">Sound</button>
@@ -221,6 +223,85 @@
             </form>
         </section>
 
+        <!-- STU-PE1: Pose editor: drag the puppet's handles or use the controls; the same ops as the pose API -->
+        <section id="panel-pose" class="form-panel tab-panel" role="tabpanel" aria-labelledby="tab-pose">
+            <div id="generate-form-pose" class="pose-editor">
+                <div class="input-group">
+                    <span class="group-label" id="pose-preset-label">Start from</span>
+                    <div id="pose-presets" class="pose-chips" role="group" aria-labelledby="pose-preset-label"></div>
+                </div>
+                <div class="pose-stage-wrap">
+                    <canvas id="pose-canvas" width="512" height="768" aria-label="Pose puppet: drag the round handles, tap a joint to bend it"></canvas>
+                    <p id="pose-notes" class="field-hint" aria-live="polite"></p>
+                </div>
+                <div class="input-group-row pose-view">
+                    <div class="input-group">
+                        <label for="pose-yaw">Turn <output id="pose-yaw-val" for="pose-yaw">0°</output></label>
+                        <input type="range" id="pose-yaw" min="-180" max="180" step="5" value="0">
+                    </div>
+                    <div class="input-group">
+                        <label for="pose-pitch">Tilt <output id="pose-pitch-val" for="pose-pitch">0°</output></label>
+                        <input type="range" id="pose-pitch" min="-45" max="45" step="5" value="0">
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label for="pose-show">Show</label>
+                    <select id="pose-show"><option value="both">Both</option><option value="openpose">OpenPose</option><option value="depth">Depth</option></select>
+                </div>
+                <div class="input-group">
+                    <label for="pose-zoom">Zoom</label>
+                    <select id="pose-zoom"><option value="body">Whole body</option><option value="r">Right hand</option><option value="l">Left hand</option></select>
+                </div>
+                <fieldset class="field-group">
+                    <legend id="pose-joint-name">Tap a joint to bend it</legend>
+                    <div id="pose-joint-sliders" class="pose-sliders"></div>
+                </fieldset>
+                <fieldset class="field-group">
+                    <legend>Fingers</legend>
+                    <div class="input-group">
+                        <label for="pose-hand">Hand</label>
+                        <select id="pose-hand"><option value="r">Right</option><option value="l">Left</option></select>
+                    </div>
+                    <div id="pose-fingers" class="pose-sliders"></div>
+                    <div class="row-tools">
+                        <button type="button" class="ghost-btn" id="pose-fist">Fist</button>
+                        <button type="button" class="ghost-btn" id="pose-open">Open hand</button>
+                    </div>
+                </fieldset>
+                <div class="row-tools pose-actions">
+                    <button type="button" class="ghost-btn" id="pose-mirror-lr">Left to right</button>
+                    <button type="button" class="ghost-btn" id="pose-mirror-rl">Right to left</button>
+                    <button type="button" class="ghost-btn" id="pose-flip">Flip</button>
+                    <button type="button" class="ghost-btn" id="pose-undo" disabled>Undo</button>
+                    <button type="button" class="ghost-btn" id="pose-reset">Reset</button>
+                </div>
+                <details class="advanced" id="pose-ops-details">
+                    <summary>Ops (JSON)</summary>
+                    <textarea id="pose-ops-input" rows="4" spellcheck="false" aria-label="Ops as JSON" placeholder='[{"op":"curl_finger","hand":"r","finger":"index","amount":0.3}]'></textarea>
+                    <div class="row-tools">
+                        <button type="button" class="ghost-btn" id="pose-ops-apply">Apply ops</button>
+                        <button type="button" class="ghost-btn" id="pose-copy">Copy pose JSON</button>
+                    </div>
+                </details>
+                <div class="action-area pose-save">
+                    <div class="input-group">
+                        <label for="pose-name">Name</label>
+                        <input type="text" id="pose-name" maxlength="80" placeholder="Hero waving">
+                    </div>
+                    <button type="button" id="pose-save" class="primary-btn">Save pose</button>
+                    <div class="row-tools">
+                        <button type="button" class="ghost-btn" id="pose-dl-openpose">OpenPose PNG</button>
+                        <button type="button" class="ghost-btn" id="pose-dl-depth">Depth PNG</button>
+                    </div>
+                    <div id="error-msg-pose" role="alert" class="error-text"></div>
+                </div>
+                <div class="input-group">
+                    <span class="group-label">My poses</span>
+                    <div id="pose-library" class="pose-library"></div>
+                </div>
+            </div>
+        </section>
+
         <!-- Video Tab Panel -->
         <section id="panel-video" class="form-panel tab-panel" role="tabpanel" aria-labelledby="tab-video">
             <form id="generate-form-video" novalidate>
@@ -397,5 +478,20 @@
     <script src="/js/lightbox.js"></script>
     <script src="/js/players.js"></script>
     <script src="/js/keys.js"></script>
+    <script src="/js/pose/vec.js"></script>
+    <script src="/js/pose/skeleton.js"></script>
+    <script src="/js/pose/fk.js"></script>
+    <script src="/js/pose/ik.js"></script>
+    <script src="/js/pose/lookat.js"></script>
+    <script src="/js/pose/presets.js"></script>
+    <script src="/js/pose/ops.js"></script>
+    <script src="/js/pose/project.js"></script>
+    <script src="/js/pose/raster.js"></script>
+    <script src="/js/pose/draw-openpose.js"></script>
+    <script src="/js/pose/depth-parts.js"></script>
+    <script src="/js/pose/depth.js"></script>
+    <script src="/js/pose-stage.js"></script>
+    <script src="/js/pose-panel.js"></script>
+    <script src="/js/pose-library.js"></script>
 </body>
 </html>
