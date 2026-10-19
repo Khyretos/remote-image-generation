@@ -317,6 +317,13 @@
       this.onChange({ pose: this.pose, notes: [], op: null, commit: true });
     }
 
+    preview(p, fast) {
+      // STU-PE2: a pose from the timeline: no undo step and no refit, so the camera stays still while a clip plays
+      this.pose = p;
+      this.draw(!!fast);
+      this.onChange({ pose: this.pose, notes: [], op: null, commit: false });
+    }
+
     exportPNG(kind) {
       const off = createOffscreenCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
       const ctx = off.getContext('2d');

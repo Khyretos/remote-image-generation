@@ -8,6 +8,7 @@ const { buildVideo } = require('./lib/video');
 const { Gpu } = require('./lib/gpu');
 const { Kompanion, presetType, sizeName, videoFrames, importPayload, runJob, typeList, presetWarnings } = require('./lib/kompanion');
 const poseApi = require('./lib/pose-api').poseRouter;
+const animApi = require('./lib/anim-api').animRouter;
 const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
@@ -217,6 +218,8 @@ setInterval(async () => {
 const DATA_DIR = process.env.DATA_DIR || '/data';
 // STU-PE1: pose editor API (ops, OpenPose/depth renders, saved poses with provenance)
 app.use('/api', poseApi({ dataDir: DATA_DIR }));
+// STU-PE2: clips (key poses on a timeline): sample, BVH/.glb/sprite strip/OpenPose frame exports, saved clips
+app.use('/api', animApi({ dataDir: DATA_DIR }));
 const JOBS_FILE = path.join(DATA_DIR, 'jobs.json');
 let saveTimer = null;
 function saveJobs() {

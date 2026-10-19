@@ -5,6 +5,6 @@
 set -eu
 here=$(cd "$(dirname "$0")/../.." && pwd)
 : "${MODS:?set MODS to a copy of /app/node_modules}" "${PW:?set PW to a node_modules with playwright}"
-exec timeout 600 docker run --rm -u 1000:1000 -e HOME=/tmp -e PLAYWRIGHT_MODULE=/pw/node_modules/playwright -e UX1 -e UX2 -e SHOTS \
+exec timeout 600 docker run --rm --memory 2g --cpus 2 -u 1000:1000 -e HOME=/tmp -e PLAYWRIGHT_MODULE=/pw/node_modules/playwright -e UX1 -e UX2 -e SHOTS \
   -v "$here/server.js:/app/server.js:ro" -v "$here/lib:/app/lib:ro" -v "$here/public:/app/public:ro" -v "$here/test:/app/test:ro" \
   -v "$MODS:/app/node_modules:ro" -v "$PW:/pw/node_modules:ro" ${LH:+-v "$LH:/lh/node_modules:ro"} ${OUT:+-v "$OUT:/out"} -w /app mcr.microsoft.com/playwright:v1.63.0-noble node "test/e2e/$1.e2e.js"
