@@ -338,6 +338,10 @@
         const img = K.raster.create(CANVAS_WIDTH, CANVAS_HEIGHT);
         K.depth.render(view, w, img);
         ctx.putImageData(new ImageData(img.data, CANVAS_WIDTH, CANVAS_HEIGHT), 0, 0);
+      } else if (kind === 'parts') {
+        const img = K.raster.create(CANVAS_WIDTH, CANVAS_HEIGHT);
+        K.partmap.render(view, w, img);
+        ctx.putImageData(new ImageData(img.data, CANVAS_WIDTH, CANVAS_HEIGHT), 0, 0);
       }
 
       return new Promise((res) => {
@@ -377,6 +381,8 @@
         img = K.raster.create(renderWidth, renderHeight);
         if (this.show === 'openpose') {
           K.draw.drawOpenPose(img, K.project.keypoints(view, w));
+        } else if (this.show === 'parts') {
+          K.partmap.render(view, w, img);
         } else {
           K.depth.render(view, w, img);
         }

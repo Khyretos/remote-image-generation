@@ -32,6 +32,7 @@ test('--pose, --ops and --out write the pose and its pictures', () => {
   assert.strictEqual(pose.joints.l_index_pip.bend, 110);
   assert.strictEqual(fs.readFileSync(path.join(out, 'openpose.png')).readUInt32BE(16), 128);
   assert.strictEqual(fs.readFileSync(path.join(out, 'depth.png')).readUInt32BE(20), 192);
+  assert.strictEqual(fs.readFileSync(path.join(out, 'parts.png')).readUInt32BE(16), 128); // STU-PE3
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(out, 'keypoints.json'), 'utf8')).canvas_height, 192);
   assert.ok(r.err.includes(path.join(out, 'openpose.png')));
 });

@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="/css/ux2.css">
     <link rel="stylesheet" href="/css/pose.css">
     <link rel="stylesheet" href="/css/anim.css">
+    <link rel="stylesheet" href="/css/check.css">
 </head>
 <body>
     <header class="header">
@@ -247,7 +248,7 @@
                 </div>
                 <div class="input-group">
                     <label for="pose-show">Show</label>
-                    <select id="pose-show"><option value="both">Both</option><option value="openpose">OpenPose</option><option value="depth">Depth</option></select>
+                    <select id="pose-show"><option value="both">Both</option><option value="openpose">OpenPose</option><option value="depth">Depth</option><option value="parts">Parts</option></select>
                 </div>
                 <div class="input-group">
                     <label for="pose-zoom">Zoom</label>
@@ -293,6 +294,7 @@
                     <div class="row-tools">
                         <button type="button" class="ghost-btn" id="pose-dl-openpose">OpenPose PNG</button>
                         <button type="button" class="ghost-btn" id="pose-dl-depth">Depth PNG</button>
+                        <button type="button" class="ghost-btn" id="pose-dl-parts">Parts PNG</button>
                     </div>
                     <div id="error-msg-pose" role="alert" class="error-text"></div>
                 </div>
@@ -355,6 +357,28 @@
                         <span class="group-label">My clips</span>
                         <div id="anim-library" class="pose-library anim-library"></div>
                     </div>
+                </section>
+                <!-- STU-PE3: check a generated picture (or its OpenPose keypoints) against the pose -->
+                <section id="pose-check" class="pose-check" aria-labelledby="pose-check-title">
+                    <h3 id="pose-check-title" class="group-label">Check a picture</h3>
+                    <p id="check-hint" class="field-hint">Pick a generated picture, or its OpenPose JSON, to see which body parts follow the pose.</p>
+                    <div class="input-group">
+                        <label for="check-file">Picture or keypoints</label>
+                        <input type="file" id="check-file" accept="image/png,image/jpeg,application/json,.json">
+                    </div>
+                    <div class="input-group">
+                        <label for="check-tol">Allowed difference <output id="check-tol-val" for="check-tol">20°</output></label>
+                        <input type="range" id="check-tol" min="5" max="45" step="5" value="20">
+                    </div>
+                    <div class="row-tools">
+                        <button type="button" class="ghost-btn" id="check-run" disabled>Check pose</button>
+                        <button type="button" class="ghost-btn" id="check-apply" disabled>Match the picture</button>
+                        <button type="button" class="ghost-btn" id="check-mask" disabled>Repaint mask PNG</button>
+                    </div>
+                    <canvas id="check-overlay" class="check-overlay" width="512" height="768" hidden aria-label="The picture with the pose drawn over it; boxes mark the parts that differ"></canvas>
+                    <p id="check-summary" class="check-summary" role="status" aria-live="polite"></p>
+                    <ul id="check-bones" class="check-bones"></ul>
+                    <div id="error-msg-check" role="alert" class="error-text"></div>
                 </section>
             </div>
         </section>
@@ -547,6 +571,8 @@
     <script src="/js/pose/draw-openpose.js"></script>
     <script src="/js/pose/depth-parts.js"></script>
     <script src="/js/pose/depth.js"></script>
+    <script src="/js/pose/partmap.js"></script>
+    <script src="/js/pose/posecheck.js"></script>
     <script src="/js/pose/quat.js"></script>
     <script src="/js/pose/anim.js"></script>
     <script src="/js/pose/clips.js"></script>
@@ -554,6 +580,7 @@
     <script src="/js/pose-panel.js"></script>
     <script src="/js/pose-library.js"></script>
     <script src="/js/pose-anim.js"></script>
+    <script src="/js/pose-check.js"></script>
     <script src="/js/anim-library.js"></script>
 </body>
 </html>
