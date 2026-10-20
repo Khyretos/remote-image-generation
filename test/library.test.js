@@ -73,3 +73,12 @@ test('importJob and mine call the service', async () => {
   assert.deepStrictEqual(seen[0], { method: 'POST', url: '/api/studio/service/import', user: 'e@x', body: '{"id":"p1"}' });
   assert.deepStrictEqual(seen[1], { method: 'GET', url: '/api/studio/service/mine', user: 'e@x', body: '' });
 });
+
+test('runJob: a 3D run shows its preview and offers the .glb (3D-01)', () => {
+  const run = { id: 'r5', type: 'image-to-3d', prompt: '3d model', state: 'done', files: ['/a', '/b'], names: ['r5-1.glb', 'r5-2.png'], startedAt: '' };
+  const job = runJob(run, 'u', 'e@x');
+  assert.strictEqual(job.kind, 'model');
+  assert.strictEqual(job.preset, 'k:image-to-3d');
+  assert.deepStrictEqual(job.images, [{ filename: 'r5-2.png', subfolder: '', kompanion: 1 }]);
+  assert.deepStrictEqual(job.files, [{ name: 'r5-1.glb', mime: 'model/gltf-binary', kompanion: 0 }]);
+});
