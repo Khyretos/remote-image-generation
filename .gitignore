@@ -1,4 +1,9 @@
 node_modules/
 .env
 .DS_Store
-npm-debug.logdata/
+npm-debug.log
+data/
+generated/
+docker-compose.override.yml
+__pycache__/
+test-results/
