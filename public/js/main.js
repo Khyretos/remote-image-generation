@@ -90,6 +90,10 @@ async function loadUser() {
         userEmailEl.setAttribute('aria-label', `Signed in as ${currentUser.email}`);
         isAdult = currentUser.adult;
         window.studioAdult = isAdult; // STU-R2: the Refine form's ratings
+        window.kompanionLink = currentUser.kompanionLink || '';
+        document.querySelectorAll('.kompanion-link').forEach(a => {
+            if (window.kompanionLink) { a.href = window.kompanionLink; a.hidden = false; } else a.hidden = true;
+        });
         updateRatingOptions();
     } catch (err) {
         console.error(err);

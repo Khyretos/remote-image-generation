@@ -52,7 +52,7 @@
 
         const kompanionLink = document.createElement('a');
         kompanionLink.className = 'act-btn drawer-kompanion';
-        kompanionLink.href = 'https://kompanion.kreative-kompas.com/';
+        kompanionLink.href = window.kompanionLink || '#';
         kompanionLink.target = '_blank';
         kompanionLink.rel = 'noopener';
         kompanionLink.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>' + ((job.imported || job.kompanionId) ? '<span>In Kompanion</span>' : '<span>Send to Kompanion</span>');
@@ -66,7 +66,7 @@
 
         actionsDiv.appendChild(redoBtn);
         if (job.images && job.images.length > 0) actionsDiv.appendChild(downloadLink);
-        actionsDiv.appendChild(kompanionLink);
+        if (window.kompanionLink) actionsDiv.appendChild(kompanionLink);
         actionsDiv.appendChild(deleteBtn);
 
         drawer.innerHTML = '';

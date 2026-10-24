@@ -1,192 +1,145 @@
-# SD.Next Simple Frontend
+<p align="center">
+  <img src="docs/branding/banner.png" alt="Kreative Studio: your ideas, your GPU" width="100%">
+</p>
 
-A clean, modern, and mobile‑friendly web interface for [SD.Next](https://github.com/vladmandic/sdnext).  
-It uses a built‑in Node.js proxy to avoid CORS issues – you only need to point it to your SD.Next instance.
+# Kreative Studio
 
-![screenshot](./images/image.png)
+A self-hosted web studio for anime-style pictures, short videos, music and sound effects. You type what you want (and can add a photo for the face), and your own ComfyUI on your own GPU does the work. Every result lands in one library per person, so you can refine it, animate it or download it later.
 
-## ✨ Features
+Main repository: [git.kreative-kompas.com/khyretos/remote-image-generation](https://git.kreative-kompas.com/khyretos/remote-image-generation).
 
-- 🌙 Dark / light theme (persists in browser)
+## Screenshots
 
-- 🖼️ Live progress preview with step counter and elapsed timer
+| | |
+|---|---|
+| ![Image tab and library](docs/screenshots/01-image.png) | ![Details](docs/screenshots/02-details.png) |
+| Image tab: pick OC sheet, VN portrait or VN scene, describe it, and the library fills on the right | A result up close: prompt, seed, Refine, Animate, Download |
+| ![Pose editor](docs/screenshots/03-pose.png) | ![Refine](docs/screenshots/04-refine.png) |
+| Pose tab: a 3D puppet with presets, IK handles and finger controls; OpenPose and depth renders | Refine tab: 4K, recolour, repaint with a brush, chibi and parts |
+| ![Music](docs/screenshots/05-music.png) | ![Light theme](docs/screenshots/06-light.png) |
+| Music and sound effects with a waveform player | Light theme |
+| <img src="docs/screenshots/07-phone.png" alt="On a phone" width="45%"> | |
+| On a phone | |
 
-- 📝 Text‑to‑Image and 🖼️ Image‑to‑Image tabs
+The pictures in the screenshots are placeholders. `docs/screenshots/shoot.js` takes the screenshots again from a demo library, with no GPU needed.
 
-- ⚙️ Advanced settings (steps, CFG, seed, sampler, CLIP skip) in an accordion
+## Features
 
-- 🧩 LoRAs & Embeddings as clickable tags (add to prompt)
+- **Three picture types**: OC sheet (front, side and back of one character on one page), VN portrait (a visual-novel sprite) and VN scene (a background with people in it).
+- **Photo likeness**: add a photo and the face follows it (IP-Adapter Plus Face), with face and hand passes that repaint only what needs it.
+- **Simple first**: one prompt field and a type; size, likeness, rating, "Leave out" (negative prompt) and seed sit under Advanced.
+- **Helmet characters**: an OC sheet can come as a pair, helmet on and face visible, from one seed; headshot and cowboy shot from a sheet in one click.
+- **Refine**: upscale to 4K, recolour, repaint an area you brush, make a chibi version, or cut it into parts.
+- **Pose editor**: a 3D puppet with 21-point hands, IK handles, mirror and look-at; OpenPose, depth and part-colour PNGs for ControlNet; the same edits as JSON ops through `/api/pose` and `tools/pose-cli.js`.
+- **Animation**: key poses on a timeline with eases and loop; export BVH, a skinned `.glb`, a sprite strip or OpenPose frames.
+- **Pose check**: compare a picture's pose (DWPose) with the puppet per bone, match it in one click, and get a repaint mask for the parts that are off.
+- **Video**: Wan 2.2 (5B, Q8 GGUF) turns a prompt or a picture from your library into a short clip.
+- **Music and sound effects**: songs with lyrics (HeartMuLa) and short effects (MOSS), if you run those services.
+- **One GPU, one queue**: image, video, music and sound take turns on the card and free each other's memory; the library shows your place in line and the elapsed time, and a failed job tells you why, with Retry.
+- **Your own library**: per person (by e-mail), searchable (Ctrl+K), filter by kind, select and delete with a 10-second Undo; it survives restarts.
+- **Ratings**: general and sensitive for everyone; questionable and explicit only for the e-mails you list.
+- **Works on any screen**: desktop and phone, dark and light, keyboard shortcuts (press `?`), WCAG AA contrast.
+- **Optional Kreative Kompanion**: jobs can go through Kompanion's Studio service, which picks the machine, schedules the GPUs and keeps one shared library.
 
-- 🎨 Model & style selection with loading indicator
+## How it works
 
-  - Style dropdown includes thumbnail previews – hover over an image to see a larger version
+The Studio is a small Node.js server and a web page. When you press Generate it builds a ComfyUI workflow for that type (checkpoint, LoRAs, prompt, face detailer, size), queues it on your ComfyUI and follows its progress over ComfyUI's websocket, so you see the progress ring and a live preview. Finished files are read back from ComfyUI (or from a folder you mount at `/generated`) and stay in your library in `/data/jobs.json`.
 
-- 📱 Fully responsive – works great on phones and desktops
+Who you are comes from the `X-Forwarded-Email` header that a sign-in proxy in front sets. On your own PC without a proxy, `LOCAL_USER` makes every visitor that one person.
 
-- 🔧 Custom tooltips on every control for clarity (modern, top‑left)
+## Quick start
 
-- ✨ Configurable prompt enhancer (Ollama / OpenAI‑compatible) – improve your prompts with AI
-
-- 🖼️ Img2Img with drag‑and‑drop image upload, live reference preview, and denoising slider
-
-- 🔒 Optional login page – can be toggled off via environment variable for testing or when authentication is handled elsewhere
-
-- 🐳 Easy Docker deployment – set your backend URL with an environment variable
-
-## 🚀 Quick Start with Docker
-
-1. **Clone or download** this repository.
-2. **Edit** `docker-compose.yml` and change `API_TARGET` to your SD.Next URL (e.g., `https://sd.your-domain.com`).
-3. Run:
+1. Have a ComfyUI running with the models and custom nodes below.
+2. Get the code and start it:
 
    ```bash
-   docker-compose up -d
-    ```
+   git clone https://git.kreative-kompas.com/khyretos/remote-image-generation.git kreative-studio
+   cd kreative-studio
+   docker compose up -d
+   ```
 
-4. Open `<http://your-server-ip:3000>` and start generating!
+3. Open http://127.0.0.1:3000.
 
-## 🛠️ Manual (without Docker)
-
-1. Install [Node.js](https://nodejs.org/) (version 18 or later).
-
-2. In the project folder:
-
-    ```bash
-    npm install
-    ```
-
-3. Set the environment variable (optional – defaults to `<https://sd.kreative-kompas.com>`):
-
-    ```bash
-    export API_TARGET=<https://your-sdnext-instance.com>
-    ```
-
-4. Start the server:
-
-    ```bash
-    npm start
-    ```
-
-5. Visit `<http://localhost:3000>`.
-
-## 🔧 Configuration
-
-All configuration is done via environment variables (can be set in `docker-compose.yml` or your shell).
-
-|Variable| Description| Default|
-| -|-|-|
-|`API_TARGET`| Your SD.Next backend URL (e.g., `<https://sd.your-domain.com>`).| `<https://sd.kreative-kompas.com>`|
-|`DISABLE_AUTH`| Set to `true` to bypass the login page (useful for testing or if you handle authentication at the proxy level).| `false`|
-|`PORT`| The port the frontend server listens on.| `3000`|
-|`NODE_TLS_REJECT_UNAUTHORIZED`| Set to `0` if your backend uses a self‑signed certificate (not recommended for production).| (unset)|
-
-## Example `docker-compose.yml`
+That is all: `docker-compose.yml` works as it is. By default it looks for ComfyUI on the same PC at port 8188 and treats you as `me@localhost`. To change something, edit the value in `docker-compose.yml`, or put it in a `.env` file next to it (one `VAR=value` per line; `.env.example` lists them all). Then run `docker compose up -d` again.
 
 ```yaml
-version: '3.8'
-
 services:
-  frontend:
+  studio:
     build: .
-    container_name: sdnext-frontend
-    ports:
-      - "3000:3000"
-    environment:
-      - API_TARGET=https://sd.your-domain.com
-      - DISABLE_AUTH=false
-      # - NODE_TLS_REJECT_UNAUTHORIZED=0  # uncomment for self‑signed certs
+    image: kreative-studio:local
+    container_name: kreative-studio
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - LOCAL_USER=${LOCAL_USER:-me@localhost}
+      - COMFY_URL=${COMFY_URL:-http://host.docker.internal:8188}
+      # ... every other setting, see the table below
+    volumes:
+      - studio-data:/data
+      - studio-generated:/generated
+    mem_limit: 512m
+
+volumes:
+  studio-data:
+  studio-generated:
 ```
 
-## 📖 Usage
+Notes:
+- ComfyUI on another machine: set `COMFY_URL=http://that-machine:8188` and start ComfyUI with `--listen`.
+- Open to more people: put the Studio behind a sign-in proxy that sets `X-Forwarded-Email` (oauth2-proxy, Authelia, Authentik, nginx `auth_request`), set `LOCAL_USER=` (empty) and drop `127.0.0.1` from the port, or put it on the proxy's network instead.
+- Your own extras (networks, a host folder for `/generated`) go in a `docker-compose.override.yml`; docker compose reads it by itself.
 
-### Login
+## What ComfyUI needs
 
-- If `DISABLE_AUTH=false`, you'll be prompted for your SD.Next credentials (the ones used with `--auth`). The credentials are stored in `sessionStorage` and cleared when you close the browser tab.
+| Kind | Files (in ComfyUI's `models/` folders) |
+| :--- | :--- |
+| Checkpoint | `novaAnimeXL_ilV170.safetensors` (Illustrious XL) |
+| LoRAs (OC sheet) | `character_Sheet_XL.safetensors`, `ILLUST_STYLE_MarvelRivels_ownwaifu.safetensors` |
+| Photo likeness | `ip-adapter-plus-face_sdxl_vit-h.safetensors` (ipadapter), `CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors` (clip_vision) |
+| Face and hand passes | `bbox/face_yolov8m.pt`, `bbox/hand_yolov8s.pt` (ultralytics), `sam_vit_b_01ec64.pth` (sams) |
+| Video | `Wan2.2-TI2V-5B-Q8_0.gguf` (unet), `umt5_xxl_fp8_e4m3fn_scaled.safetensors` (text_encoders), `wan2.2_vae.safetensors` (vae) |
 
-- Use the **Logout** button (🚪) in the header to clear the session and return to the login page.
+Custom nodes: [ComfyUI-Impact-Pack](https://github.com/ltdrdata/ComfyUI-Impact-Pack) and [ComfyUI-Impact-Subpack](https://github.com/ltdrdata/ComfyUI-Impact-Subpack) (FaceDetailer, UltralyticsDetectorProvider, SAMLoader), [ComfyUI_IPAdapter_plus](https://github.com/cubiq/ComfyUI_IPAdapter_plus) and [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) (UnetLoaderGGUF). The rest is built into ComfyUI. A 16 GB card runs everything; the Studio frees ComfyUI's memory when it switches between pictures and video.
 
-### Tabs
+Check each model's licence before you use what it makes; with Kompanion connected, the type picker shows its licence warnings.
 
-- **Text to Image** – generate from a text prompt.
+## Settings
 
-- **Image to Image** – upload a reference image and use the denoising slider to control how much the image changes.
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `LOCAL_USER` | `me@localhost` | Without a sign-in proxy, every request is this e-mail. Empty: only requests with `X-Forwarded-Email` (or `X-Auth-Request-Email`) get in. |
+| `ADULT_USERS` | (none) | Comma list of e-mails that may pick the questionable and explicit ratings. |
+| `STUDIO_ADMINS` | (none) | Comma list of e-mails that may change where the studio runs (with Kompanion). |
+| `COMFY_URL` | `http://host.docker.internal:8188` | Your ComfyUI. |
+| `MUSIC_URL` | (none) | Music service (HeartMuLa) with `/music`, `/files/<name>` and `/unload`. Empty: the Music tab is not set up. |
+| `SFX_URL` | (none) | Sound-effect service (MOSS) with `/sfx`, `/files/<name>` and `/unload`. Empty: the Sound tab is not set up. |
+| `OLLAMA_URL` | (none) | An Ollama on the same GPU; its models are unloaded before each run so ComfyUI has the memory. |
+| `OVMS_URL`, `OVMS_KEY` | (none) | OpenAI-compatible vision model that describes an uploaded photo into face tags. |
+| `POSE_DETECT_URL` | (none) | DWPose service for "Check a picture" in the Pose tab; you can also paste OpenPose JSON instead. |
+| `KOMPANION_JOBS` | `off` | `on`: jobs go through Kreative Kompanion's Studio service. |
+| `KOMPANION_URL` | `http://kreative-kompanion:8080` | Kompanion's address from inside the container. |
+| `KOMPANION_STUDIO_TOKEN` | (none) | The Studio service token from Kompanion. |
+| `KOMPANION_LINK` | (none) | Kompanion's web address for the "Kompanion" links; empty hides them. |
+| `MAX_UPLOAD_MB` | `12` | Largest photo you can upload. |
+| `TZ` | `Europe/Amsterdam` | Time zone for the log. |
+| `PORT` | `3000` | Port inside the container. |
 
-### Common Settings
+## Development
 
-- **Prompt / Negative prompt** – describe what you want (and don't want).
+The server is `server.js` with the workflow builders in `lib/`; the page is plain HTML, CSS and JavaScript in `public/`, with no build step.
 
-- **Model** – select from available models (loaded from your SD.Next instance).
+Run the unit tests (Node 22):
 
-- **Style** – choose a predefined style; the dropdown shows a thumbnail preview. Hover over the thumbnail to see a larger preview.
-
-- **Aspect ratio** – quick presets (1:1, 2:3, 3:2, 1:1 HD). You can also manually adjust width/height (must be multiples of 64).
-
-- **Advanced settings** – steps, CFG scale, seed, sampler, CLIP skip (collapsible).
-
-- **LoRAs & Embeddings** – click any tag to insert it into your prompt with the correct syntax.
-
-### Generation
-
-- Click **Generate** – the image will appear on the right with a live progress preview (step count, elapsed time, and intermediate image).
-
-- Once finished, you can **download** the image.
-
-### Prompt Enhancer
-
-Click the ⚙️ icon in the header to configure the prompt enhancer:
-
-- Enable/disable.
-
-- Base URL (e.g., `<http://localhost:11434>` for Ollama, or `<https://api.openai.com/v1>` for OpenAI).
-
-- Model name (e.g., `llama3`, `gpt-3.5-turbo`).
-
-- API key (if required).
-
-- System prompt (customise how the LLM improves your prompts).
-
-- After saving, click the ✨ **Enhance** button below the prompt to have the LLM rewrite your prompt.
-
-## 📁 Project Structure
-
-```text
-.
-├── public/
-│   ├── index.html          # Main HTML
-│   ├── css/
-│   │   └── style.css       # All styles (dark/light theme, layout, custom dropdown, etc.)
-│   └── js/
-│       └── main.js          # All JavaScript (auth, API calls, UI logic)
-├── server.js                # Express server with proxy and auth injection
-├── package.json
-├── Dockerfile
-├── docker-compose.yml
-└── README.md
+```bash
+npm ci
+node --test --test-force-exit test/*.test.js
 ```
 
-## 📄 License
+The browser tests in `test/e2e/` run in the Playwright image; `test/e2e/run.sh <name>` explains what it mounts. `tools/pose-cli.js`, `tools/anim-cli.js` and `tools/posecheck-cli.js` drive the pose, animation and pose-check APIs from a terminal.
 
-```text
-MIT License
+## Credits and licences
 
-Copyright (c) 2026 Khyretos
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
+Inter font (SIL Open Font License, `public/fonts/Inter-OFL.txt`). The Studio drives [ComfyUI](https://github.com/comfyanonymous/ComfyUI) and the custom nodes above; models are not included and keep their own licences. Project licence: MIT, see LICENSE.

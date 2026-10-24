@@ -1,39 +1,49 @@
-# Kreative Studio: prompt (and optional photo) -> anime-style image via ComfyUI on the GPU PC.
-# Behind NPM + the shared Keycloak gate (sso-gate), which sets X-Forwarded-Email.
+# Kreative Studio: prompt (and an optional photo) to anime-style pictures, video, music and sound
+# effects through your own ComfyUI. Run `docker compose up -d`, then open http://127.0.0.1:3000.
+#
+# Every setting below has a default, so this file works as it is. Change a value here, or put it in
+# a `.env` file next to this one (VAR=value per line), which docker compose reads by itself.
 services:
   studio:
     build: .
     image: kreative-studio:local
     container_name: kreative-studio
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"                 # ADJUST: drop 127.0.0.1 to reach it from your network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # lets the default COMFY_URL reach a ComfyUI on this PC
     environment:
-      - COMFY_URL=http://gpu-pc:8188      # the GPU PC's ComfyUI (ufw: the server only)
-      - OVMS_URL=http://ovms:8000                 # Coder describes uploaded photos
-      - OLLAMA_URL=http://gpu-pc:11434    # unloaded before each run
-      - OVMS_KEY=${OVMS_KEY}
-      - ADULT_USERS=${ADULT_USERS}                # e-mails allowed to use the questionable/explicit ratings
-      - MAX_UPLOAD_MB=12
-      - KOMPANION_URL=http://kreative-kompanion:8080   # GPU-03: "Studio runs on" lives in Kompanion
-      - KOMPANION_STUDIO_TOKEN=${KOMPANION_STUDIO_TOKEN}
-      # KS-01: images, video, music and SFX run as Kompanion Studio jobs (placement, GPU scheduler,
-      # the user's folder by e-mail); KOMPANION_JOBS=off sends them straight to the GPU PC as before.
-      - KOMPANION_JOBS=${KOMPANION_JOBS:-on}
-      - STUDIO_ADMINS=${STUDIO_ADMINS}              # e-mails that may change where the studio runs
-      # STU-PE3: the pose check reads poses from pictures with DWPose in Kompanion's anatomy service
-      - POSE_DETECT_URL=http://anatomy:8000
-      - TZ=Europe/Amsterdam
+      # --- who is using it ---
+      # Signed-in users come from the X-Forwarded-Email header your sign-in proxy sets (oauth2-proxy,
+      # Authelia, Authentik, nginx auth_request...). Without a proxy, set LOCAL_USER to your e-mail:
+      # then everyone who reaches the port is that user, so keep the port on 127.0.0.1.
+      - LOCAL_USER=${LOCAL_USER:-me@localhost}
+      - ADULT_USERS=${ADULT_USERS:-}              # comma list of e-mails that may pick the questionable and explicit ratings
+      - STUDIO_ADMINS=${STUDIO_ADMINS:-}          # comma list of e-mails that may change where the studio runs (with Kompanion)
+      # --- where the work runs ---
+      - COMFY_URL=${COMFY_URL:-http://host.docker.internal:8188}   # your ComfyUI (see README: models and custom nodes)
+      - MUSIC_URL=${MUSIC_URL:-}                  # optional music service (HeartMuLa); empty: the Music tab is not set up
+      - SFX_URL=${SFX_URL:-}                      # optional sound-effect service (MOSS); empty: the Sound tab is not set up
+      - OLLAMA_URL=${OLLAMA_URL:-}                # optional: an Ollama on the same GPU, unloaded before each run
+      - OVMS_URL=${OVMS_URL:-}                    # optional: OpenAI-compatible vision model that describes an uploaded photo
+      - OVMS_KEY=${OVMS_KEY:-}                    # its API key
+      - POSE_DETECT_URL=${POSE_DETECT_URL:-}      # optional: DWPose service for "Check a picture" in the Pose tab
+      # --- Kreative Kompanion (optional) ---
+      - KOMPANION_JOBS=${KOMPANION_JOBS:-off}     # on: jobs go through Kompanion's Studio service (placement, GPU scheduler)
+      - KOMPANION_URL=${KOMPANION_URL:-}          # e.g. http://kreative-kompanion:8080
+      - KOMPANION_STUDIO_TOKEN=${KOMPANION_STUDIO_TOKEN:-}
+      - KOMPANION_LINK=${KOMPANION_LINK:-}        # Kompanion's web address for the "Kompanion" links; empty hides them
+      # --- limits ---
+      - MAX_UPLOAD_MB=${MAX_UPLOAD_MB:-12}
+      - TZ=${TZ:-Europe/Amsterdam}
     volumes:
-      - ./data:/data                              # jobs.json (the library survives restarts)
-      - /media/Generated:/generated               # finished files after the GPU PC's mover; writable for STU-D1 deletes
+      - studio-data:/data                         # jobs.json: your library survives restarts
+      - studio-generated:/generated               # finished files, if a mover copies them out of ComfyUI's output folder
     mem_limit: 512m
-    networks:
-      - outside
-      - kompanion                                 # STU-PE3: reaches the anatomy service
+    security_opt:
+      - no-new-privileges:true
 
-networks:
-  outside:
-    external: true
-    name: nginx-reverse-proxy_default
-  kompanion:
-    external: true
-    name: kreative-kompanion_default
+volumes:
+  studio-data:
+  studio-generated:

@@ -8,7 +8,7 @@ const none = { hasMask: false, hasFace: false };
 const sheet = { prompt: 'android gentleman, white suit', seed: 300, rating: 'sensitive', params: { face_prompt: '1boy, moustache', background: 'starry' } };
 
 test('headshot and cowboy are oc-shots with their own size', () => {
-  assert.deepStrictEqual(Object.keys(ACTIONS), ['4k', 'change', 'repaint', 'chibi', 'parts', 'headshot', 'cowboy']);
+  assert.deepStrictEqual(Object.keys(ACTIONS), ['4k', 'change', 'repaint', 'chibi', 'parts', 'headshot', 'cowboy', 'model3d']); // model3d: 3D-01
   const h = refineRequest({ action: 'headshot' }, { ...none, sheet });
   assert.strictEqual(h.type, 'oc-shots');
   assert.strictEqual(h.size, 'tall');

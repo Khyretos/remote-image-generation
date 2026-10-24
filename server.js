@@ -17,11 +17,11 @@ const stream = require('stream');
 
 // --- Configuration ---
 const PORT = process.env.PORT || 3000;
-const COMFY_URL = process.env.COMFY_URL || 'http://gpu-pc:8188';
+const COMFY_URL = process.env.COMFY_URL || 'http://comfyui:8188';
 const OVMS_URL = process.env.OVMS_URL || 'http://ovms:8000';
 const OVMS_KEY = process.env.OVMS_KEY || '';
 const MAX_UPLOAD_MB = parseInt(process.env.MAX_UPLOAD_MB) || 12;
-const OLLAMA_URL = process.env.OLLAMA_URL || ''; // the GPU PC's Ollama: unload its models before a run
+const OLLAMA_URL = process.env.OLLAMA_URL || ''; // an Ollama on the same GPU: unload its models before a run
 const ADULT_USERS = (process.env.ADULT_USERS || '').split(',').map(u => u.trim().toLowerCase()).filter(Boolean);
 
 // the GPU PC has one 16 GB GPU and 30 GB RAM: an Ollama model left loaded makes ComfyUI swap.
@@ -63,9 +63,12 @@ function isValidRating(rating, email) {
 // --- Globals ---
 const app = express();
 const comfy = new Comfy(COMFY_URL);
-// Music and SFX run on the same card as ComfyUI (the GPU PC): Gpu runs one service at a time
-const MUSIC_URL = process.env.MUSIC_URL || 'http://gpu-pc:8190';
-const SFX_URL = process.env.SFX_URL || 'http://gpu-pc:8191';
+// Music and SFX run on the same card as ComfyUI: Gpu runs one service at a time.
+// Empty: that service is not set up (its tab answers with an error, nothing is unloaded).
+const MUSIC_URL = process.env.MUSIC_URL || '';
+const SFX_URL = process.env.SFX_URL || '';
+// No sign-in proxy in front (one person on their own PC): every request is this e-mail.
+const LOCAL_USER = (process.env.LOCAL_USER || '').trim();
 const gpu = new Gpu({ comfyUrl: COMFY_URL, musicUrl: MUSIC_URL, sfxUrl: SFX_URL });
 const jobs = new Map(); // promptId -> job object
 let jobCount = 0;
@@ -96,7 +99,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // Auth check for API routes
 app.use('/api', (req, res, next) => {
-  const email = req.headers['x-forwarded-email'] || req.headers['x-auth-request-email'];
+  const email = req.headers['x-forwarded-email'] || req.headers['x-auth-request-email'] || LOCAL_USER;
   if (!email) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
@@ -282,7 +285,8 @@ app.get('/api/me', async (req, res) => {
   try {
     res.json({
       email: req.userEmail,
-      adult: isAdultUser(req.userEmail)
+      adult: isAdultUser(req.userEmail),
+      kompanionLink: process.env.KOMPANION_LINK || '' // the Kompanion web app's address; empty hides the links
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
