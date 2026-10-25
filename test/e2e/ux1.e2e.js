@@ -91,6 +91,7 @@ const CONTRAST = `(sel) => {
   await new Promise(r => stub.listen(0, '127.0.0.1', r));
   process.env.KOMPANION_URL = `http://127.0.0.1:${stub.address().port}`;
   process.env.KOMPANION_STUDIO_TOKEN = 't';
+  process.env.KOMPANION_LINK = 'https://kompanion.kreative-kompas.com/'; // since 544f2df an empty KOMPANION_LINK hides the Kompanion links
   process.env.COMFY_URL = process.env.KOMPANION_URL; // 404 for /view: images come from GENERATED_DIR
   const full = seed(true);
   process.env.DATA_DIR = full.data;
