@@ -1136,7 +1136,8 @@ app.get('/api/image', async (req, res) => {
 });
 
 // 9. Static files
-app.get('*', (req, res) => {
+// Express 5 (path-to-regexp 8): a wildcard needs a name; {…} also matches /
+app.get('/{*splat}', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
