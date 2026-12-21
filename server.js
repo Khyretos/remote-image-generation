@@ -10,6 +10,7 @@ const { Kompanion, presetType, sizeName, videoFrames, importPayload, runJob, typ
 const poseApi = require('./lib/pose-api').poseRouter;
 const animApi = require('./lib/anim-api').animRouter;
 const { posecheckRouter } = require('./lib/posecheck-api'); // STU-PE3: pose check
+const { motionRouter } = require('./lib/motion-api'); // STU-M2: motion from text
 const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
@@ -232,6 +233,8 @@ app.use('/api', poseApi({ dataDir: DATA_DIR }));
 app.use('/api', animApi({ dataDir: DATA_DIR }));
 // STU-PE3: pose check (a generated picture or its OpenPose keypoints against the pose; DWPose via POSE_DETECT_URL)
 app.use('/api', posecheckRouter({ detectUrl: process.env.POSE_DETECT_URL || '' }));
+// STU-M2: motion from text (MoMask in Kompanion's motion service at MOTION_URL)
+app.use('/api', motionRouter({ motionUrl: process.env.MOTION_URL || '' }));
 const JOBS_FILE = path.join(DATA_DIR, 'jobs.json');
 let saveTimer = null;
 function saveJobs() {

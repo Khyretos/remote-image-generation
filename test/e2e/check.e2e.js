@@ -90,7 +90,8 @@ function keypointsFile(dir) {
   await section('keypoints', async () => {
     const page = await open(1280);
     await page.setInputFiles('#check-file', kpFile);
-    assert.strictEqual(await page.isDisabled('#check-run'), false);
+    // the file is read asynchronously; the button comes on when that is done
+    await page.waitForFunction(() => !document.getElementById('check-run').disabled);
     await page.click('#check-run');
     await page.waitForSelector('#check-bones li', { timeout: 8000 });
     const items = await page.$$eval('#check-bones li', (els) => els.map((e) => ({ bone: e.dataset.bone, status: e.dataset.status, text: e.textContent })));
