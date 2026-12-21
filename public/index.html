@@ -358,6 +358,27 @@
                         <div id="anim-library" class="pose-library anim-library"></div>
                     </div>
                 </section>
+                <!-- STU-M2: motion from a text prompt (MoMask): OpenPose frames for ControlNet and a BVH for Blender and engines -->
+                <section id="pose-motion" class="pose-check" aria-labelledby="pose-motion-title">
+                    <h3 id="pose-motion-title" class="group-label">Motion from text</h3>
+                    <p id="motion-hint" class="field-hint">Describe a movement, for example "a person jumps over a puddle". You get a short clip as OpenPose frames and a BVH file.</p>
+                    <div class="input-group">
+                        <label for="motion-prompt">Movement</label>
+                        <input type="text" id="motion-prompt" maxlength="300" placeholder="a person waves with the right hand">
+                    </div>
+                    <div class="input-group">
+                        <label for="motion-seconds">Length <output id="motion-seconds-val" for="motion-seconds">auto</output></label>
+                        <input type="range" id="motion-seconds" min="0" max="9" step="1" value="0">
+                    </div>
+                    <div class="row-tools">
+                        <button type="button" class="ghost-btn" id="motion-run">Make motion</button>
+                        <button type="button" class="ghost-btn" id="motion-bvh" disabled>BVH file</button>
+                        <button type="button" class="ghost-btn" id="motion-frames" disabled>OpenPose frames</button>
+                    </div>
+                    <canvas id="motion-preview" class="check-overlay" width="256" height="384" hidden aria-label="The generated motion as an OpenPose skeleton"></canvas>
+                    <p id="motion-summary" class="check-summary" role="status" aria-live="polite"></p>
+                    <div id="error-msg-motion" role="alert" class="error-text"></div>
+                </section>
                 <!-- STU-PE3: check a generated picture (or its OpenPose keypoints) against the pose -->
                 <section id="pose-check" class="pose-check" aria-labelledby="pose-check-title">
                     <h3 id="pose-check-title" class="group-label">Check a picture</h3>
@@ -582,6 +603,7 @@
     <script src="/js/pose-library.js"></script>
     <script src="/js/pose-anim.js"></script>
     <script src="/js/pose-check.js"></script>
+    <script src="/js/pose-motion.js"></script>
     <script src="/js/anim-library.js"></script>
 </body>
 </html>
