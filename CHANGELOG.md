@@ -6,6 +6,8 @@
 - No more built-in addresses: ComfyUI defaults to the same PC, music and sound effects are off until `MUSIC_URL` / `SFX_URL` are set, and the Kompanion links come from `KOMPANION_LINK` (hidden when empty).
 - README with screenshots, banner, licence file and this changelog; `docs/screenshots/shoot.js` retakes the screenshots from a demo library.
 - `data/` (your library) is no longer tracked in git.
+- "Motion from text" in the Pose tab: describe a movement and get a short clip as OpenPose frames and a BVH file. It needs Kompanion's motion service at `MOTION_URL`; without it the part says it is not set up.
+- Runs on Node 26 and Express 5.
 
 ## 3.0.0 (2026-10-19)
 

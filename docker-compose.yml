@@ -29,6 +29,7 @@ services:
       - OVMS_URL=${OVMS_URL:-}                    # optional: OpenAI-compatible vision model that describes an uploaded photo
       - OVMS_KEY=${OVMS_KEY:-}                    # its API key
       - POSE_DETECT_URL=${POSE_DETECT_URL:-}      # optional: DWPose service for "Check a picture" in the Pose tab
+      - MOTION_URL=${MOTION_URL:-}                # optional: Kompanion's motion service for "Motion from text" in the Pose tab
       # --- Kreative Kompanion (optional) ---
       - KOMPANION_JOBS=${KOMPANION_JOBS:-off}     # on: jobs go through Kompanion's Studio service (placement, GPU scheduler)
       - KOMPANION_URL=${KOMPANION_URL:-}          # e.g. http://kreative-kompanion:8080

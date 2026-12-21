@@ -119,6 +119,7 @@ Check each model's licence before you use what it makes; with Kompanion connecte
 | `OLLAMA_URL` | (none) | An Ollama on the same GPU; its models are unloaded before each run so ComfyUI has the memory. |
 | `OVMS_URL`, `OVMS_KEY` | (none) | OpenAI-compatible vision model that describes an uploaded photo into face tags. |
 | `POSE_DETECT_URL` | (none) | DWPose service for "Check a picture" in the Pose tab; you can also paste OpenPose JSON instead. |
+| `MOTION_URL` | (none) | Kompanion's motion service with `/motion`, for "Motion from text" in the Pose tab. Empty: that part says it is not set up. |
 | `KOMPANION_JOBS` | `off` | `on`: jobs go through Kreative Kompanion's Studio service. |
 | `KOMPANION_URL` | `http://kreative-kompanion:8080` | Kompanion's address from inside the container. |
 | `KOMPANION_STUDIO_TOKEN` | (none) | The Studio service token from Kompanion. |
