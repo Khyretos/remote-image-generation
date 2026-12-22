@@ -159,7 +159,7 @@ canvas.wave {
 
 /* 6. Focus rings */
 :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
 }
 
@@ -175,7 +175,7 @@ canvas.wave {
 .seg-btn:focus-visible,
 .job-card audio:focus-visible,
 .job-card video:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
 }
 

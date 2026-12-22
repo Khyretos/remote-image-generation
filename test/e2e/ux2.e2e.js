@@ -475,7 +475,7 @@ const LOW_CONTRAST = `(root) => {
       await page.close();
     });
     await section('focus', async () => {
-      for (const [scheme, want] of [['dark', 'rgb(243, 148, 31)'], ['light', 'rgb(92, 57, 142)']]) {
+      for (const [scheme, want] of [['dark', 'rgb(243, 148, 31)'], ['light', 'rgb(138, 90, 0)']]) {
         const page = await open(1300, { scheme });
         await page.mouse.click(5, 300);
         const seen = {};
