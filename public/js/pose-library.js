@@ -144,13 +144,13 @@
 
     const btnLoad = document.createElement('button');
     btnLoad.type = 'button';
-    btnLoad.className = 'ghost-btn';
+    btnLoad.className = 'ghost-btn kk-plain';
     btnLoad.dataset.act = 'load';
     btnLoad.textContent = 'Load';
 
     const btnDel = document.createElement('button');
     btnDel.type = 'button';
-    btnDel.className = 'ghost-btn danger';
+    btnDel.className = 'ghost-btn kk-plain danger';
     btnDel.dataset.act = 'delete';
     btnDel.textContent = 'Delete';
 

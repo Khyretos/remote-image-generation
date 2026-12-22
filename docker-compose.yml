@@ -35,6 +35,7 @@ services:
       - KOMPANION_URL=${KOMPANION_URL:-}          # e.g. http://kreative-kompanion:8080
       - KOMPANION_STUDIO_TOKEN=${KOMPANION_STUDIO_TOKEN:-}
       - KOMPANION_LINK=${KOMPANION_LINK:-}        # Kompanion's web address for the "Kompanion" links; empty hides them
+      - STUDIO_GPU_NAME=${STUDIO_GPU_NAME:-}      # name of this app's GPU machine in Kompanion: the studio waits when Kompanion picked another
       # --- limits ---
       - MAX_UPLOAD_MB=${MAX_UPLOAD_MB:-12}
       - TZ=${TZ:-Europe/Amsterdam}

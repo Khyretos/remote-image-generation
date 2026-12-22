@@ -137,12 +137,12 @@
 
     const btnLoad = document.createElement('button');
     btnLoad.type = 'button';
-    btnLoad.className = 'ghost-btn';
+    btnLoad.className = 'ghost-btn kk-plain';
     btnLoad.textContent = 'Load';
 
     const btnDel = document.createElement('button');
     btnDel.type = 'button';
-    btnDel.className = 'ghost-btn';
+    btnDel.className = 'ghost-btn kk-plain';
     btnDel.textContent = 'Delete';
 
     div.appendChild(btnLoad);

@@ -67,7 +67,7 @@
     NAMES.forEach(name => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'chip pose-chip';
+      btn.className = 'chip kk-pill pose-chip';
       btn.textContent = LABELS[name] || name;
       btn.addEventListener('click', () => {
         run({ op: 'preset', name }, { refit: true });

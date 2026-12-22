@@ -1,6 +1,11 @@
 <p align="center">
-  <img src="docs/branding/banner.png" alt="Kreative Studio: your ideas, your GPU" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/branding/banner-dark.png">
+    <img src="docs/branding/banner-light.png" alt="Kreative Studio: Type it. See it. Hear it." width="100%">
+  </picture>
 </p>
+
+Kreative Studio is a web studio for pictures, short videos, music and sound, made on your own graphics card.
 
 # Kreative Studio
 
@@ -124,6 +129,7 @@ Check each model's licence before you use what it makes; with Kompanion connecte
 | `KOMPANION_URL` | `http://kreative-kompanion:8080` | Kompanion's address from inside the container. |
 | `KOMPANION_STUDIO_TOKEN` | (none) | The Studio service token from Kompanion. |
 | `KOMPANION_LINK` | (none) | Kompanion's web address for the "Kompanion" links; empty hides them. |
+| `STUDIO_GPU_NAME` | empty | With Kompanion: the name of this app's GPU machine there. The studio waits while Kompanion has picked another machine. |
 | `MAX_UPLOAD_MB` | `12` | Largest photo you can upload. |
 | `TZ` | `Europe/Amsterdam` | Time zone for the log. |
 | `PORT` | `3000` | Port inside the container. |

@@ -15,7 +15,7 @@
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--mist);
-    background-color: rgba(12, 9, 23, 0.82);
+    background-color: color-mix(in srgb, var(--kk-night) 82%, transparent);
 }
 
 /* 2. Failed card styling */
@@ -127,9 +127,9 @@ canvas.wave {
     gap: var(--space-1);
     padding: 10px 14px;
     border-radius: var(--radius);
-    background-color: var(--plum);
+    background-color: var(--kk-night-2);
     color: var(--mist);
-    border: 1px solid rgba(204, 169, 255, 0.25);
+    border: 1px solid color-mix(in srgb, var(--kk-white) 25%, transparent);
     box-shadow: var(--shadow);
     font-size: var(--text-sm);
     overflow-wrap: anywhere;
@@ -214,7 +214,7 @@ canvas.wave {
 }
 
 .keymap::backdrop {
-    background-color: rgba(12, 9, 23, 0.6);
+    background-color: color-mix(in srgb, var(--kk-night) 60%, transparent);
 }
 
 .keymap h2 {

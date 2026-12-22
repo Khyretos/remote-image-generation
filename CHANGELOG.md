@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Every colour comes from the company palette again; the header is violet in the Kompas themes.
+- The colours are those of the original logo and our designer's files. Buttons are raised, pills and tiles light up under the mouse, the header is glass, and the logo is the original one. Panels and tables stay still, so the running work is what moves.
 - What is being made glows and turns; waiting cards, and everything while the server is gone, stand still.
 - Four themes (Light, Dark, Kompas light, Kompas dark) or follow the device, with the button at the top right. The colours come from the same file as the main site.
 - Library filters: counts on every kind, chips for what is being made and what failed, and one search on top. "Clear failed" only touches the cards you see (it also cleared ones the kind filter hid).
