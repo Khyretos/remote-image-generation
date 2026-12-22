@@ -1,4 +1,4 @@
-// STU-PE3: public/js/pose/partmap.js, the part-colour map of the mannequin (the owner, 2026-10-19: "colour-coded body
+// STU-PE3: public/js/pose/partmap.js, the part-colour map of the mannequin (2026-10-19: "colour-coded body
 // parts so the image generator knows which part goes where"). Every body part gets one flat colour, the nearest
 // shape wins per pixel, the background stays black. Written before the code.
 const test = require('node:test');
