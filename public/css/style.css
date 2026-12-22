@@ -9,63 +9,13 @@
 }
 
 :root {
-    /* brand */
-    --night: #0c0917;
-    --plum: #1c1329;
-    --plum-2: #2c1f3f;
-    --violet: #5c398e;
-    --violet-hover: #6e47a8;
-    --orange: #f3941f;
-    --orange-light: #f7ae55;
-    --orange-ink: #8a5a00;
-    --orange-tint: #fde7cc;
-    --mist: #f4eefc;
-    --white: #ffffff;
-
-    /* dark mode roles */
-    --bg: var(--night);
-    --surface: var(--plum);
-    --surface-2: var(--plum-2);
-    --surface-3: #3a2a52;
-    --text: var(--mist);
-    --text-2: #c8c4d8;
-    --accent: var(--orange);
-    --accent-hover: var(--orange-light);
-    --active-bg: rgba(243, 148, 31, 0.14);
-    --active-text: var(--orange-light);
-    --border: rgba(204, 169, 255, 0.16);
-    --header-bg: var(--plum);
-    --input-bg: var(--night);
-    --danger: #ff9b8f;
-    --placeholder: #a39cbc;
-    --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-
+    /* the names this file and the ux files use; the colours are kk-theme.css and theme.css */
+    --night: var(--kk-night); --plum: var(--kk-black); --plum-2: var(--kk-night-3); --orange: var(--kk-orange); --orange-light: var(--kk-orange);
+    --mist: var(--kk-white); --white: var(--kk-white);
+    --shadow: 0 12px 32px color-mix(in srgb, var(--kk-black) 40%, transparent);
     --radius: 10px;
     --radius-sm: 6px;
     --ease: 170ms cubic-bezier(0.2, 0.7, 0.2, 1);
-    color-scheme: dark;
-}
-
-@media (prefers-color-scheme: light) {
-    :root {
-        --bg: var(--mist);
-        --surface: var(--white);
-        --surface-2: var(--mist);
-        --surface-3: #e8def6;
-        --text: var(--plum);
-        --text-2: #5e5873;
-        --accent: var(--orange-ink);
-        --accent-hover: #6f4800;
-        --active-bg: var(--orange-tint);
-        --active-text: var(--plum);
-        --border: rgba(92, 57, 142, 0.2);
-        --header-bg: var(--violet);
-        --input-bg: var(--white);
-        --danger: #b3261e;
-        --placeholder: #6e6882;
-        --shadow: 0 12px 32px rgba(28, 19, 41, 0.18);
-        color-scheme: light;
-    }
 }
 
 /* base */
@@ -97,14 +47,15 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
     color: var(--white);
 }
 .header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.brand-mark { width: 32px; height: 32px; }
+/* the original mark has a wide edge inside the file, so it is drawn larger to be 32px high */
+.brand-mark { width: 48px; height: 48px; margin: -6px -10px -10px; }
 .header h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; color: var(--white); }
 .header h1 span { color: var(--orange-light); }
 .header-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .user-chip {
     display: inline-grid; place-items: center; flex: none;
     width: 32px; height: 32px; border-radius: 50%;
-    background: var(--orange); color: var(--plum); font-weight: 700; font-size: 14px;
+    background: var(--orange); color: var(--kk-black); font-weight: 700; font-size: 14px;
 }
 .target-pop { position: relative; min-width: 0; }
 .target-pop > summary {
@@ -117,7 +68,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .target-pop > summary span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .target-pop > summary::-webkit-details-marker { display: none; }
 .target-pop .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--orange-light); flex: none; }
-.target-pop[data-target="off"] .dot { background: #c8c4d8; }
+.target-pop[data-target="off"] .dot { background: color-mix(in srgb, var(--kk-white) 80%, var(--kk-night)); }
 .studio-target {
     position: absolute; right: 0; top: calc(100% + 8px);
     width: min(320px, calc(100vw - 32px));
@@ -271,17 +222,15 @@ output { font-weight: 600; color: var(--accent); margin-left: 6px; }
 .primary-btn {
     width: 100%; min-height: 46px; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer;
     color: var(--white); background: var(--violet); border: 0; border-radius: var(--radius);
-    transition: background-color var(--ease), transform var(--ease);
-}
+    }
 .primary-btn:hover:not(:disabled) { background: var(--violet-hover); }
-.primary-btn:active:not(:disabled) { transform: scale(0.99); }
 .primary-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .secondary-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; cursor: pointer;
-    color: var(--plum); background: var(--orange); border: 1px solid var(--orange); border-radius: 8px;
+    color: var(--kk-black); background: var(--orange); border: 1px solid var(--orange); border-radius: 8px;
 }
-.secondary-btn:hover { background: var(--orange-light); color: var(--plum); }
+.secondary-btn:hover { background: var(--orange-light); color: var(--kk-black); }
 .ghost-btn {
     font: inherit; font-size: 13px; font-weight: 600; padding: 6px 10px; cursor: pointer;
     color: var(--accent); background: none; border: 1px solid var(--border); border-radius: 8px;
@@ -343,7 +292,6 @@ output { font-weight: 600; color: var(--accent); margin-left: 6px; }
     background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
     transition: border-color var(--ease);
 }
-.job-card:hover { border-color: rgba(243, 148, 31, 0.5); }
 .job-card.picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .job-images {
     position: relative; display: grid; aspect-ratio: 4 / 3; gap: 2px;
@@ -354,7 +302,7 @@ output { font-weight: 600; color: var(--accent); margin-left: 6px; }
 .job-image-link { display: block; min-width: 0; min-height: 0; overflow: hidden; }
 .job-image-link img, .job-images video { display: block; width: 100%; height: 100%; object-fit: contain; transition: transform 240ms ease; }
 .job-image-link:hover img { transform: scale(1.03); }
-.media-placeholder { background: linear-gradient(110deg, transparent 30%, rgba(204, 169, 255, 0.14) 50%, transparent 70%) 0 0 / 200% 100%; animation: shimmer 1.4s linear infinite; }
+.media-placeholder { background: linear-gradient(110deg, transparent 30%, color-mix(in srgb, var(--kk-white) 14%, transparent) 50%, transparent 70%) 0 0 / 200% 100%; animation: shimmer 1.4s linear infinite; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 .job-body { display: grid; gap: 6px; padding: 10px; }
 /* STU-C2: a sheet's finished headshot and cowboy shot, small, under the sheet */
@@ -378,7 +326,7 @@ output { font-weight: 600; color: var(--accent); margin-left: 6px; }
 .round-btn svg { width: 15px; height: 15px; stroke-width: 2.2; }
 .round-btn:hover { color: var(--text); border-color: var(--accent); }
 .round-btn[role="checkbox"] svg { opacity: 0; }
-.round-btn[aria-checked="true"] { background: var(--orange); border-color: var(--orange); color: var(--plum); }
+.round-btn[aria-checked="true"] { background: var(--orange); border-color: var(--orange); color: var(--kk-black); }
 .round-btn[aria-checked="true"] svg { opacity: 1; }
 .round-btn.danger:hover { color: var(--danger); border-color: var(--danger); }
 .job-prompt {
@@ -411,20 +359,20 @@ output { font-weight: 600; color: var(--accent); margin-left: 6px; }
 /* lightbox: the picture large, the details below it */
 .lightbox {
     position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px;
-    background: rgba(12, 9, 23, 0.94); animation: fade var(--ease);
+    background: color-mix(in srgb, var(--kk-night) 94%, transparent); animation: fade var(--ease);
 }
 .lightbox-fig { display: grid; gap: 12px; max-width: min(1200px, 100%); max-height: 100%; }
 .lightbox-fig img { max-width: 100%; max-height: 72vh; object-fit: contain; border-radius: var(--radius); margin: 0 auto;
-    background: repeating-conic-gradient(var(--kk-plum-2) 0 25%, var(--kk-plum) 0 50%) 0 0 / 20px 20px; }
+    background: repeating-conic-gradient(var(--kk-night-3) 0 25%, var(--kk-night-2) 0 50%) 0 0 / 20px 20px; }
 .lightbox figcaption { display: grid; gap: 6px; color: var(--mist); }
 .lightbox-prompt { font-size: 14px; max-height: 4.5em; overflow-y: auto; }
-.lightbox .muted { color: #c8c4d8; font-size: 13px; }
-.lightbox .act-btn { background: #2c1f3f; color: var(--mist); border-color: rgba(204, 169, 255, 0.25); }
-.lightbox .act-btn.accent { background: rgba(243, 148, 31, 0.16); color: var(--orange-light); border-color: var(--orange); }
+.lightbox .muted { color: color-mix(in srgb, var(--kk-white) 80%, var(--kk-night)); font-size: 13px; }
+.lightbox .act-btn { background: var(--kk-night-3); color: var(--mist); border-color: color-mix(in srgb, var(--kk-white) 25%, transparent); }
+.lightbox .act-btn.accent { background: color-mix(in srgb, var(--kk-orange) 16%, transparent); color: var(--orange-light); border-color: var(--orange); }
 .lightbox .act-btn span { display: inline; }
 .lightbox-close {
     position: fixed; top: 12px; right: 12px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
-    color: var(--mist); background: #2c1f3f; border: 1px solid rgba(204, 169, 255, 0.25); cursor: pointer;
+    color: var(--mist); background: var(--kk-night-3); border: 1px solid color-mix(in srgb, var(--kk-white) 25%, transparent); cursor: pointer;
 }
 .lightbox :focus-visible { outline-color: var(--orange); }
 
@@ -444,7 +392,6 @@ form > *, .preset-group, .tab-panel { min-width: 0; }
 @media (max-width: 420px) {
     .header { padding: 8px 12px; gap: 8px; }
     .header h1 { font-size: 0.95rem; }
-    .brand-mark { width: 28px; height: 28px; }
     .target-pop > summary { max-width: 34vw; padding: 5px 10px; }
 }
 .licence-warning:not(.open) { padding-bottom: 0; border-bottom: 8px solid transparent; }

@@ -656,7 +656,7 @@ function setRing(card, progress) {
 }
 
 function emptyStateHtml() {
-    return `<div class="empty-state"><p>Nothing here yet. What you make shows up here, ready to refine.</p><button type="button" class="secondary-btn try-example">Try an example</button></div>`;
+    return `<div class="empty-state"><p>Nothing here yet. What you make shows up here, ready to refine.</p><button type="button" class="secondary-btn kk-plain try-example">Try an example</button></div>`;
 }
 
 function visibleCards() {
@@ -670,10 +670,10 @@ function renderLibraryTools() {
     const failed = visibleCards().filter(c => c.dataset.status === 'error').length;
     if (picked.size) {
         bar.innerHTML = `<span aria-live="polite">${picked.size} selected</span>
-            <button type="button" class="secondary-btn" data-act="delete-picked">Delete ${picked.size}</button>
-            <button type="button" class="secondary-btn" data-act="pick-clear">Cancel</button>`;
+            <button type="button" class="secondary-btn kk-plain" data-act="delete-picked">Delete ${picked.size}</button>
+            <button type="button" class="secondary-btn kk-plain" data-act="pick-clear">Cancel</button>`;
     } else if (failed) {
-        bar.innerHTML = `<button type="button" class="secondary-btn" data-act="clear-failed">Clear failed (${failed})</button>`;
+        bar.innerHTML = `<button type="button" class="secondary-btn kk-plain" data-act="clear-failed">Clear failed (${failed})</button>`;
     } else {
         bar.innerHTML = '';
     }
@@ -910,7 +910,7 @@ function cardInner(job) {
 
 function renderJobCard(job) {
     const card = document.createElement('article');
-    card.className = 'job-card';
+    card.className = 'job-card kk-tile';
     card.dataset.promptId = job.promptId;
     card.dataset.kind = job.kind;
     card.dataset.status = job.status;

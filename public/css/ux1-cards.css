@@ -10,12 +10,6 @@
   cursor: pointer;
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
-  transition-property: transform, opacity;
-  transition-duration: 170ms;
-}
-
-.job-card:hover {
-  transform: translateY(-2px);
 }
 
 .job-card:focus-visible {
@@ -49,7 +43,7 @@
   background: linear-gradient(
     110deg,
     transparent 30%,
-    rgba(204, 169, 255, 0.18) 50%,
+    color-mix(in srgb, var(--kk-white) 18%, transparent) 50%,
     transparent 70%
   );
   background-size: 200% 100%;
@@ -185,8 +179,8 @@
   height: 44px;
   border-radius: 50%;
   color: var(--mist);
-  background-color: #2c1f3f;
-  border: 1px solid rgba(204, 169, 255, 0.25);
+  background-color: var(--kk-night-3);
+  border: 1px solid color-mix(in srgb, var(--kk-white) 25%, transparent);
   cursor: pointer;
 }
 

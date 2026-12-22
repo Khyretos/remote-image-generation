@@ -44,7 +44,7 @@ function toast(message, opts = {}) {
   if (opts.action !== undefined) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'secondary-btn';
+    btn.className = 'secondary-btn kk-plain';
     btn.textContent = opts.action;
     btn.addEventListener('click', () => {
       if (typeof opts.onAction === 'function') {

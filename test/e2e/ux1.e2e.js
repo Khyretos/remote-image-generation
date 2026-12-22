@@ -69,7 +69,7 @@ async function section(name, fn) {
 // luminance contrast of an element's text against the first opaque background up its ancestors
 const CONTRAST = `(sel) => {
   const el = document.querySelector(sel); if (!el) return 'missing ' + sel;
-  const rgb = s => (s.match(/[\\d.]+/g) || []).map(Number);
+  const rgb = s => { const c = rgb.c ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }); c.clearRect(0, 0, 1, 1); c.fillStyle = s; c.fillRect(0, 0, 1, 1); const [r, g, b, a] = c.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; };  // the browser reads any way of writing a colour
   const lum = ([r, g, b]) => { const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
   let bg = null;
   for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const c = rgb(getComputedStyle(n).backgroundColor); if (c.length === 3 || (c.length === 4 && c[3] > 0.9)) { bg = c.slice(0, 3); break; } }
@@ -339,8 +339,9 @@ const CONTRAST = `(sel) => {
       for (const [sel, p] of Object.entries(props)) {
         assert.notStrictEqual(p, 'missing', `${sel} exists`);
         if (p === 'none') continue;
-        const bad = p.split(',').map(s => s.trim()).filter(s => !['transform', 'opacity'].includes(s));
-        assert.deepStrictEqual(bad, [], `${sel} transitions only transform/opacity, has ${p}`);
+        // nothing that lays the page out again; colour and shadow are the designer's hover effects (kk-fx.css)
+        const bad = p.split(',').map(s => s.trim()).filter(s => !['transform', 'translate', 'scale', 'opacity', 'box-shadow', 'border-color', 'background-color'].includes(s));
+        assert.deepStrictEqual(bad, [], `${sel} transitions nothing that moves the layout, has ${p}`);
       }
       await page.close();
       const calm = await open(1300, { reducedMotion: 'reduce' });
