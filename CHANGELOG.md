@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Every colour comes from the company palette again; the header is violet in the Kompas themes.
+- What is being made glows and turns; waiting cards, and everything while the server is gone, stand still.
 - Four themes (Light, Dark, Kompas light, Kompas dark) or follow the device, with the button at the top right. The colours come from the same file as the main site.
 - Library filters: counts on every kind, chips for what is being made and what failed, and one search on top. "Clear failed" only touches the cards you see (it also cleared ones the kind filter hid).
 - The library lists everything it keeps (up to 500 items); it stopped at the newest 50.

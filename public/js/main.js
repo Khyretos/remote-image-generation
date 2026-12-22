@@ -551,11 +551,24 @@ removeStartImageButton.addEventListener('click', () => {
     startImagePlaceholder.style.display = 'block';
 });
 
+// What is being made now glows and turns. Waiting and finished cards stand still, and so does everything while the
+// server is gone: then nobody knows whether the work goes on.
+let connected = true;
+function showBusy() {
+    let any = false;
+    jobsList.querySelectorAll('.job-card').forEach(card => {
+        const on = connected && card.dataset.status === 'running';
+        card.classList.toggle('kk-run', on);
+        any = any || on;
+    });
+    document.documentElement.toggleAttribute('data-busy', any);
+}
+
 // SSE
 function setupEventSource() {
     eventSource = new EventSource(`${API_BASE}/events`);
-    eventSource.onopen = () => reconnectingNotice && reconnectingNotice.classList.remove('visible');
-    eventSource.onerror = () => reconnectingNotice && reconnectingNotice.classList.add('visible');
+    eventSource.onopen = () => { connected = true; showBusy(); reconnectingNotice && reconnectingNotice.classList.remove('visible'); };
+    eventSource.onerror = () => { connected = false; showBusy(); reconnectingNotice && reconnectingNotice.classList.add('visible'); };
     eventSource.addEventListener('job', (e) => updateJob(JSON.parse(e.data)));
     eventSource.addEventListener('preview', (e) => {
         const d = JSON.parse(e.data);
@@ -591,6 +604,7 @@ function renderJobs(jobs) {
         [...jobs].reverse().forEach(renderJobCard);
     }
     syncPairs();
+    showBusy();
     for (const id of pendingDelete?.ids || []) {
         const card = jobsList.querySelector(`[data-prompt-id="${CSS.escape(id)}"]`);
         if (card) card.hidden = true;
@@ -620,7 +634,7 @@ const STATUS_BADGE = { queued: 'Queued', running: 'Making', error: 'Failed', can
 function statusBadge(job) {
     const label = STATUS_BADGE[job.status];
     if (!label) return '';
-    return `<span class="badge-status status-${job.status}">${label}</span>`;
+    return `<span class="badge-status status-${job.status}">${job.status === 'running' ? '<i class="kk-spin" aria-hidden="true"></i>' : ''}${label}</span>`;
 }
 
 // STU-UX1: a running job's progress as a ring over its thumbnail
@@ -908,10 +922,12 @@ function renderJobCard(job) {
     if (emptyState) { emptyState.remove(); }
     jobsList.prepend(card);
     syncPairs();
+    showBusy();
 }
 
 function updateCardContent(card, job) {
     card.dataset.status = job.status;
+    showBusy();
     if (job.pair && job.helmet) { card.dataset.pair = job.pair; card.dataset.helmet = job.helmet; }
     card.dataset.seed = job.seed ?? '';
     const playing = [...card.querySelectorAll('audio, video')].some(m => !m.paused);

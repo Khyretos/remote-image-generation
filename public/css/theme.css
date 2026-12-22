@@ -1,16 +1,13 @@
-/* The four themes: kk-theme.css has the colours, this file gives them to the names the other files use.
+/* The four themes: kk-theme.css and kk-tool.css have the colours, this file gives them to the names the other files use.
    Loaded last. Text is --ink or --ink-2 only; --mark is for small marks and borders. */
 :root[data-kk] {
-    --surface-2: #241935; --surface-3: #2d2042; --input-bg: #120c1d; --line-2: #604c86; --s-fail: #e0405e;
+    --surface-2: var(--panel-2); --surface-3: var(--hover); --input-bg: var(--input);
     --text: var(--ink); --text-2: var(--ink-2); --placeholder: var(--ink-2);
-    --active-bg: var(--field); --active-text: var(--on-field);
+    --active-bg: var(--pick); --active-text: var(--ink);
     --border: var(--line); --header-bg: var(--surface); --danger: var(--ink);
     --violet: var(--accent); --violet-hover: var(--accent-hover);
     --shadow-card: none;
 }
-:root[data-kk="kompas-light"] { --surface-2: #f8f4fd; --surface-3: #efe6fa; --input-bg: #ffffff; --line-2: #a78fca; --s-fail: #c62848; }
-:root[data-kk="dark"] { --field: #4a4a54; --surface-2: #28282d; --surface-3: #303036; --input-bg: #161619; --line-2: #5b5b64; --s-fail: #e0454f; }
-:root[data-kk="light"] { --bg: #f4f4f5; --surface-2: #f7f7f8; --surface-3: #ededf0; --input-bg: #ffffff; --line-2: #a9a9b2; --s-fail: #c62838; }
 
 a, a:hover, output, .status-running, .ghost-btn { color: var(--ink); }
 a:hover { text-decoration: underline; }
@@ -20,9 +17,10 @@ a:hover { text-decoration: underline; }
 .header { padding-inline: 20px; }
 .brand-mark.on-light, :root:is([data-kk="light"], [data-kk="kompas-light"]) .brand-mark.on-dark { display: none; }
 :root:is([data-kk="light"], [data-kk="kompas-light"]) .brand-mark.on-light { display: block; }
-.user-chip { background: var(--field); color: var(--on-field); }
-.target-pop > summary, .header .kompanion-link { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-2); }
-.target-pop > summary:hover, .header .kompanion-link:hover { background: var(--surface-3); }
+.user-chip { background: var(--panel-2); color: var(--ink); }
+:root[data-kk^="kompas"] .kk-bar .user-chip { color: var(--kk-white); }
+.target-pop > summary, .header .kompanion-link { background: var(--panel-2); color: var(--ink); border: 1px solid var(--line-2); }
+.target-pop > summary:hover, .header .kompanion-link:hover { background: var(--hover); }
 .target-pop .dot { background: var(--mark); }
 .target-pop[data-target="off"] .dot { background: var(--ink-2); }
 
@@ -30,17 +28,18 @@ a:hover { text-decoration: underline; }
 .tab-btn.active, .tab-btn:hover { color: var(--ink); }
 .tab-btn::after { background: var(--mark); }
 .preset-icon { color: var(--ink); }
-.advanced > summary::after, .advanced > summary::before { border-color: var(--ink-2); }
-input[type="range"], input[type="checkbox"] { accent-color: var(--field); }
+.advanced > summary::after, .advanced > summary::before, .helmet-group > summary::before { border-color: var(--ink-2); }
+input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
 textarea, select, input:not([type="range"], [type="checkbox"], [type="file"]) { border-color: var(--line-2); }
 .preset-btn, .size-btn, .step-btn, .chip, .ghost-btn, .act-btn, .round-btn { border-color: var(--line-2); }
-.preset-btn.active, .size-btn.active, .step-btn.active, .chip.active, .ghost-btn[aria-pressed="true"] { border-color: var(--field-line); }
+.preset-btn.active, .size-btn.active, .step-btn.active, .chip.active, .ghost-btn[aria-pressed="true"] { border-color: var(--mark); }
 
-.primary-btn { color: var(--on-accent); }
+.primary-btn { color: var(--on-accent); background: var(--btn) var(--accent); }
+.primary-btn:hover:not(:disabled) { background: var(--accent-hover); }
 .secondary-btn, .secondary-btn:hover, .act-btn.accent { color: var(--ink); background: var(--surface); border-color: var(--line-2); }
 .secondary-btn:hover, .ghost-btn:hover, .act-btn:hover, .act-btn.accent:hover, .round-btn:hover, .chip:not(.active):hover { background: var(--surface-3); border-color: var(--line-2); }
 .act-btn.danger, .round-btn.danger:hover { border-color: var(--s-fail); }
-.round-btn[aria-checked="true"] { background: var(--field); border-color: var(--field-line); color: var(--on-field); }
+.round-btn[aria-checked="true"] { background: var(--accent); border-color: var(--field-line); color: var(--on-accent); }
 .licence-warning { background: var(--surface-2); color: var(--ink); border-left-color: var(--mark); }
 .error-text { color: var(--ink); }
 .error-text:not(:empty) { padding: 8px 12px; border-left: 3px solid var(--s-fail); background: var(--surface-2); border-radius: 0 8px 8px 0; }
@@ -53,10 +52,25 @@ textarea, select, input:not([type="range"], [type="checkbox"], [type="file"]) { 
 .chip[data-state="failed"] .dot { background: var(--s-fail); }
 .library-none { display: flex; align-items: center; gap: 12px; color: var(--ink-2); }
 .library-none[hidden] { display: none; }
-.job-card:hover { border-color: var(--line-2); }
+.job-card:hover { border-color: var(--mark); }
+.job-card.picked { border-color: var(--mark); box-shadow: 0 0 0 2px var(--mark); }
+
+/* A card that is being made: the glow lies around it, so the card itself does not cut it off */
+.job-card.kk-run { overflow: visible; }
+.job-card.kk-run .job-thumb { border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0; }
+.badge-status { display: inline-flex; align-items: center; gap: 6px; }
+.badge-status .kk-spin { width: 11px; height: 11px; border-width: 2px; }
+.job-card:not(.kk-run) .kk-spin { display: none; }
+/* The picture to come: a light passes over it while it is made (moved, not repainted, so it costs next to nothing) */
+.job-card .media-placeholder { background: none; animation: none; overflow: hidden; }
+.job-card.kk-run .media-placeholder::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, color-mix(in srgb, var(--kk-lilac) 30%, transparent) 50%, transparent 70%); animation: kk-flow 1.8s linear infinite; }
+/* Before there is a percentage the ring just turns */
+.job-card.kk-run .progress-ring[aria-valuenow="0"] { animation: kk-spin 1.1s linear infinite; }
+.job-card.kk-run .progress-ring[aria-valuenow="0"] .ring-fill { stroke-dasharray: 25 100; }
 .progress-bar-fill { background: var(--mark); }
+canvas.wave { color: var(--mark); }
 .progress-ring .ring-fill { stroke: var(--mark); }
 #library-search { appearance: none; background: var(--input-bg); color: var(--ink); border: 1px solid var(--line-2); border-radius: 999px; min-height: 36px; padding: 0 14px; }
 .seg-btn[aria-pressed="true"], .seg-btn[aria-checked="true"], .size-btn.active { box-shadow: none; }
 .anim-key { border-color: var(--field-line); }
-.anim-key.active, .anim-key[aria-pressed="true"], .anim-key[aria-current="true"] { background: var(--field); color: var(--on-field); }
+.anim-key.active, .anim-key[aria-pressed="true"], .anim-key[aria-current="true"] { background: var(--pick); color: var(--ink); border-color: var(--mark); }
