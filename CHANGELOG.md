@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- On phones the name in the header no longer disappears behind the buttons.
 - The colours are those of the original logo and our designer's files. Buttons are raised, pills and tiles light up under the mouse, the header is glass, and the logo is the original one. Panels and tables stay still, so the running work is what moves.
 - What is being made glows and turns; waiting cards, and everything while the server is gone, stand still.
 - Four themes (Light, Dark, Kompas light, Kompas dark) or follow the device, with the button at the top right. The colours come from the same file as the main site.
