@@ -2,54 +2,8 @@
   'use strict';
 
   const searchInput = document.getElementById('library-search');
-  const jobsList = document.getElementById('jobs-list');
   const keymapDialog = document.getElementById('keymap');
   const keymapCloseBtn = keymapDialog.querySelector('.keymap-close');
-
-  // --- Filter Logic ---
-
-  function filter() {
-    if (!searchInput) return;
-
-    const q = searchInput.value.trim().toLowerCase();
-    const cards = jobsList.querySelectorAll('.job-card');
-
-    cards.forEach(card => {
-      const promptTitle = card.querySelector('.job-prompt')?.getAttribute('title') || '';
-      const badgeText = card.querySelector('.kind-badge')?.textContent || '';
-
-      const matchesPrompt = promptTitle.toLowerCase().includes(q);
-      const matchesBadge = badgeText.toLowerCase().includes(q);
-
-      if (q && !matchesPrompt && !matchesBadge) {
-        card.classList.add('search-miss');
-      } else {
-        card.classList.remove('search-miss');
-      }
-    });
-  }
-
-  // --- Event Listeners: Search Input ---
-
-  searchInput.addEventListener('input', filter);
-
-  searchInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      searchInput.value = '';
-      filter();
-      searchInput.focus();
-    }
-  });
-
-  // --- Event Listeners: MutationObserver ---
-
-  const observer = new MutationObserver(() => {
-    filter();
-  });
-
-  observer.observe(jobsList, { childList: true });
 
   // --- Global Keybindings ---
 
@@ -59,7 +13,6 @@
       e.preventDefault();
       searchInput.focus();
       searchInput.select();
-      filter();
       return;
     }
 

@@ -5,8 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kreative Studio</title>
-    <meta name="color-scheme" content="dark light">
+    <meta name="theme-color" content="#0c0917">
     <link rel="icon" type="image/png" href="/img/favicon-32.png">
+    <link rel="stylesheet" href="/css/kk-theme.css">
+    <script src="/js/kk-theme.js"></script>
     <link rel="stylesheet" href="/css/style.css">
     <link rel="stylesheet" href="/css/ux1.css">
     <link rel="stylesheet" href="/css/ux1-cards.css">
@@ -15,11 +17,12 @@
     <link rel="stylesheet" href="/css/pose.css">
     <link rel="stylesheet" href="/css/anim.css">
     <link rel="stylesheet" href="/css/check.css">
+    <link rel="stylesheet" href="/css/theme.css">
 </head>
 <body>
     <header class="header">
         <div class="header-left">
-            <img src="/img/logo-on-dark.svg" alt="" class="brand-mark" width="32" height="32">
+            <img src="/img/logo-on-dark.svg" alt="" class="brand-mark on-dark" width="32" height="32"><img src="/img/logo.svg" alt="" class="brand-mark on-light" width="32" height="32">
             <h1>Kreative <span>Studio</span></h1>
         </div>
         <div class="header-right">
@@ -29,6 +32,7 @@
                 <div id="studio-target" class="studio-target"></div>
             </details>
             <a class="kompanion-link" href="#" target="_blank" rel="noopener" hidden>Kompanion</a>
+            <div data-kk-picker></div>
             <span id="user-email" class="user-chip" title=""></span>
         </div>
     </header>
@@ -548,18 +552,20 @@
         </section>
 
         <section class="panel job-panel">
-            <div class="filter-chips">
-                <button type="button" class="chip active" data-filter="all" aria-pressed="true">All</button>
-                <button type="button" class="chip" data-filter="image" aria-pressed="false">Images</button>
-                <button type="button" class="chip" data-filter="video" aria-pressed="false">Video</button>
-                <button type="button" class="chip" data-filter="audio" aria-pressed="false">Audio</button>
-            </div>
-            
             <div class="jobs-head">
                 <h2>Your library</h2>
                 <div class="library-search"><label for="library-search" class="sr-only">Search your library</label><input type="search" id="library-search" placeholder="Search (Ctrl+K)" autocomplete="off"></div>
                 <div id="jobs-tools" class="jobs-tools" role="group" aria-label="Library actions"></div>
             </div>
+            <div class="filter-chips" role="group" aria-label="Filter the library">
+                <button type="button" class="chip active" data-filter="all" aria-pressed="true">All <b></b></button>
+                <button type="button" class="chip" data-filter="image" aria-pressed="false">Images <b></b></button>
+                <button type="button" class="chip" data-filter="video" aria-pressed="false">Video <b></b></button>
+                <button type="button" class="chip" data-filter="audio" aria-pressed="false">Audio <b></b></button>
+                <button type="button" class="chip" data-state="making" aria-pressed="false" hidden><i class="dot" aria-hidden="true"></i>Making <b></b></button>
+                <button type="button" class="chip" data-state="failed" aria-pressed="false" hidden><i class="dot" aria-hidden="true"></i>Failed <b></b></button>
+            </div>
+            <p id="library-none" class="library-none" hidden>Nothing matches. <button type="button" class="ghost-btn">Show all</button></p>
             <div id="jobs-list" class="jobs-list">
                 <!-- Job cards injected here -->
             </div>
@@ -580,6 +586,7 @@
     <script src="/js/library-ui.js"></script>
     <script src="/js/lightbox.js"></script>
     <script src="/js/players.js"></script>
+    <script src="/js/library-filter.js"></script>
     <script src="/js/keys.js"></script>
     <script src="/js/pose/vec.js"></script>
     <script src="/js/pose/skeleton.js"></script>

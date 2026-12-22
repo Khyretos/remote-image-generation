@@ -58,7 +58,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupFileUpload();
     setupFormSubmit();
     setupTabListeners();
-    setupFilterListeners();
 });
 
 function setupPresetListeners() {
@@ -552,35 +551,6 @@ removeStartImageButton.addEventListener('click', () => {
     startImagePlaceholder.style.display = 'block';
 });
 
-// Filter Logic
-function setupFilterListeners() {
-    const chips = document.querySelectorAll('.chip');
-    chips.forEach(chip => {
-        chip.addEventListener('click', () => {
-            chips.forEach(c => {
-                c.classList.toggle('active', c.dataset.filter === chip.dataset.filter);
-                c.setAttribute('aria-pressed', c.dataset.filter === chip.dataset.filter);
-            });
-            filterJobs(chip.dataset.filter);
-        });
-    });
-}
-
-function filterJobs(filter) {
-    const cards = document.querySelectorAll('.job-card');
-    cards.forEach(card => {
-        const kind = card.dataset.kind;
-        let show = false;
-        
-        if (filter === 'all') show = true;
-        else if (filter === 'image' && (kind === 'image' || kind === 'model')) show = true;
-        else if (filter === 'video' && kind === 'video') show = true;
-        else if (filter === 'audio' && (kind === 'music' || kind === 'sfx')) show = true;
-        
-        card.style.display = show ? '' : 'none';
-    });
-}
-
 // SSE
 function setupEventSource() {
     eventSource = new EventSource(`${API_BASE}/events`);
@@ -676,7 +646,7 @@ function emptyStateHtml() {
 }
 
 function visibleCards() {
-    return [...jobsList.querySelectorAll('.job-card')].filter(c => !c.hidden);
+    return [...jobsList.querySelectorAll('.job-card')].filter(c => !c.hidden && !c.classList.contains('search-miss'));
 }
 
 function renderLibraryTools() {

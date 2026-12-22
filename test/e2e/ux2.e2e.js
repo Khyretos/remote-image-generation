@@ -11,7 +11,7 @@ const zlib = require('node:zlib');
 const assert = require('node:assert');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
-const ALL = 'groups,help,fielderr,formstyle,validate,validate2,segments,toastapi,waveapi,queue,elapsed,failed,redoapi,retry,audio,video,controls,toast,focus,taborder,keys,keymap,contrast,phone,polish';
+const ALL = 'groups,help,fielderr,formstyle,validate,validate2,segments,toastapi,waveapi,queue,elapsed,failed,redoapi,retry,audio,video,controls,toast,focus,taborder,filters,themes,keys,keymap,contrast,phone,polish';
 const ONLY = (process.env.UX2 || ALL).split(',');
 const on = s => ONLY.includes(s);
 
@@ -475,7 +475,7 @@ const LOW_CONTRAST = `(root) => {
       await page.close();
     });
     await section('focus', async () => {
-      for (const [scheme, want] of [['dark', 'rgb(243, 148, 31)'], ['light', 'rgb(138, 90, 0)']]) {
+      for (const [scheme, want] of [['dark', 'rgb(243, 148, 31)'], ['light', 'rgb(92, 57, 142)']]) {
         const page = await open(1300, { scheme });
         await page.mouse.click(5, 300);
         const seen = {};
@@ -511,6 +511,31 @@ const LOW_CONTRAST = `(root) => {
       assert.strictEqual(order[0], 'header', 'the first Tab lands in the header');
       assert.ok(first('tab') >= 0 && first('tab') < first('prompt'), 'tabs come before the prompt');
       assert.ok(first('search') >= 0 && first('search') < first('card'), 'the library search comes before the first card');
+      await page.close();
+    });
+    await section('filters', async () => {
+      const page = await open(1300);
+      const n = (sel) => page.$eval(`${sel} b`, el => Number(el.textContent));
+      const total = await n('.chip[data-filter="all"]');
+      assert.strictEqual(total, await page.$$eval('.job-card', c => c.length), 'All counts every card');
+      const failed = await n('.chip[data-state="failed"]');
+      await page.click('.chip[data-state="failed"]');
+      assert.strictEqual(await page.$$eval('.job-card', c => c.filter(x => x.offsetParent).length), failed, 'Failed shows the failed ones');
+      await page.click('.chip[data-filter="audio"]');
+      assert.ok(await visible(page, '#library-none'), 'nothing matches: the page says so');
+      assert.ok(!(await page.isVisible('[data-act="clear-failed"]')), 'Clear failed never reaches cards the filter hides');
+      await page.click('#library-none button');
+      assert.strictEqual(await n('.chip[data-filter="all"]'), total, 'Show all brings every card back');
+      await page.close();
+    });
+    await section('themes', async () => {
+      const page = await open(1300);
+      for (const theme of ['light', 'dark', 'kompas-light', 'kompas-dark']) {
+        await page.evaluate(t => kkTheme.set(t), theme);
+        await page.waitForTimeout(400);   // colours fade
+        const bad = await page.evaluate(`(${LOW_CONTRAST})()`);
+        assert.strictEqual(bad.length, 0, `${theme}: ${bad.slice(0, 4).join(', ')}`);
+      }
       await page.close();
     });
     await section('keys', async () => {

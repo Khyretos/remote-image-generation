@@ -36,9 +36,9 @@ The pictures in the screenshots are placeholders. `docs/screenshots/shoot.js` ta
 - **Video**: Wan 2.2 (5B, Q8 GGUF) turns a prompt or a picture from your library into a short clip.
 - **Music and sound effects**: songs with lyrics (HeartMuLa) and short effects (MOSS), if you run those services.
 - **One GPU, one queue**: image, video, music and sound take turns on the card and free each other's memory; the library shows your place in line and the elapsed time, and a failed job tells you why, with Retry.
-- **Your own library**: per person (by e-mail), searchable (Ctrl+K), filter by kind, select and delete with a 10-second Undo; it survives restarts.
+- **Your own library**: per person (by e-mail), searchable (Ctrl+K), filter by kind and state with counts, select and delete with a 10-second Undo; it survives restarts.
 - **Ratings**: general and sensitive for everyone; questionable and explicit only for the e-mails you list.
-- **Works on any screen**: desktop and phone, dark and light, keyboard shortcuts (press `?`), WCAG AA contrast.
+- **Works on any screen**: desktop and phone, four themes (light, dark, Kompas light, Kompas dark) or your device's, keyboard shortcuts (press `?`), WCAG AA contrast.
 - **Optional Kreative Kompanion**: jobs can go through Kompanion's Studio service, which picks the machine, schedules the GPUs and keeps one shared library.
 
 ## How it works
