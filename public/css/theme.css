@@ -1,0 +1,62 @@
+/* The four themes: kk-theme.css has the colours, this file gives them to the names the other files use.
+   Loaded last. Text is --ink or --ink-2 only; --mark is for small marks and borders. */
+:root[data-kk] {
+    --surface-2: #241935; --surface-3: #2d2042; --input-bg: #120c1d; --line-2: #604c86; --s-fail: #e0405e;
+    --text: var(--ink); --text-2: var(--ink-2); --placeholder: var(--ink-2);
+    --active-bg: var(--field); --active-text: var(--on-field);
+    --border: var(--line); --header-bg: var(--surface); --danger: var(--ink);
+    --violet: var(--accent); --violet-hover: var(--accent-hover);
+    --shadow-card: none;
+}
+:root[data-kk="kompas-light"] { --surface-2: #f8f4fd; --surface-3: #efe6fa; --input-bg: #ffffff; --line-2: #a78fca; --s-fail: #c62848; }
+:root[data-kk="dark"] { --field: #4a4a54; --surface-2: #28282d; --surface-3: #303036; --input-bg: #161619; --line-2: #5b5b64; --s-fail: #e0454f; }
+:root[data-kk="light"] { --bg: #f4f4f5; --surface-2: #f7f7f8; --surface-3: #ededf0; --input-bg: #ffffff; --line-2: #a9a9b2; --s-fail: #c62838; }
+
+a, a:hover, output, .status-running, .ghost-btn { color: var(--ink); }
+a:hover { text-decoration: underline; }
+:focus-visible { outline-color: var(--focus); }
+
+.header, .header h1, .header h1 span { color: var(--ink); }
+.header { padding-inline: 20px; }
+.brand-mark.on-light, :root:is([data-kk="light"], [data-kk="kompas-light"]) .brand-mark.on-dark { display: none; }
+:root:is([data-kk="light"], [data-kk="kompas-light"]) .brand-mark.on-light { display: block; }
+.user-chip { background: var(--field); color: var(--on-field); }
+.target-pop > summary, .header .kompanion-link { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-2); }
+.target-pop > summary:hover, .header .kompanion-link:hover { background: var(--surface-3); }
+.target-pop .dot { background: var(--mark); }
+.target-pop[data-target="off"] .dot { background: var(--ink-2); }
+
+.tab-btn { color: var(--ink-2); }
+.tab-btn.active, .tab-btn:hover { color: var(--ink); }
+.tab-btn::after { background: var(--mark); }
+.preset-icon { color: var(--ink); }
+.advanced > summary::after, .advanced > summary::before { border-color: var(--ink-2); }
+input[type="range"], input[type="checkbox"] { accent-color: var(--field); }
+textarea, select, input:not([type="range"], [type="checkbox"], [type="file"]) { border-color: var(--line-2); }
+.preset-btn, .size-btn, .step-btn, .chip, .ghost-btn, .act-btn, .round-btn { border-color: var(--line-2); }
+.preset-btn.active, .size-btn.active, .step-btn.active, .chip.active, .ghost-btn[aria-pressed="true"] { border-color: var(--field-line); }
+
+.primary-btn { color: var(--on-accent); }
+.secondary-btn, .secondary-btn:hover, .act-btn.accent { color: var(--ink); background: var(--surface); border-color: var(--line-2); }
+.secondary-btn:hover, .ghost-btn:hover, .act-btn:hover, .act-btn.accent:hover, .round-btn:hover, .chip:not(.active):hover { background: var(--surface-3); border-color: var(--line-2); }
+.act-btn.danger, .round-btn.danger:hover { border-color: var(--s-fail); }
+.round-btn[aria-checked="true"] { background: var(--field); border-color: var(--field-line); color: var(--on-field); }
+.licence-warning { background: var(--surface-2); color: var(--ink); border-left-color: var(--mark); }
+.error-text { color: var(--ink); }
+.error-text:not(:empty) { padding: 8px 12px; border-left: 3px solid var(--s-fail); background: var(--surface-2); border-radius: 0 8px 8px 0; }
+
+.filter-chips { flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+.chip[hidden] { display: none; }
+.chip b { font-variant-numeric: tabular-nums; }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mark); }
+.chip[data-state="failed"] .dot { background: var(--s-fail); }
+.library-none { display: flex; align-items: center; gap: 12px; color: var(--ink-2); }
+.library-none[hidden] { display: none; }
+.job-card:hover { border-color: var(--line-2); }
+.progress-bar-fill { background: var(--mark); }
+.progress-ring .ring-fill { stroke: var(--mark); }
+#library-search { appearance: none; background: var(--input-bg); color: var(--ink); border: 1px solid var(--line-2); border-radius: 999px; min-height: 36px; padding: 0 14px; }
+.seg-btn[aria-pressed="true"], .seg-btn[aria-checked="true"], .size-btn.active { box-shadow: none; }
+.anim-key { border-color: var(--field-line); }
+.anim-key.active, .anim-key[aria-pressed="true"], .anim-key[aria-current="true"] { background: var(--field); color: var(--on-field); }

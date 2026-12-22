@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Four themes (Light, Dark, Kompas light, Kompas dark) or follow the device, with the button at the top right. The colours come from the same file as the main site.
+- Library filters: counts on every kind, chips for what is being made and what failed, and one search on top. "Clear failed" only touches the cards you see (it also cleared ones the kind filter hid).
+- The library lists everything it keeps (up to 500 items); it stopped at the newest 50.
 - Deploys with only `docker compose up -d`: every setting has a default in `docker-compose.yml`, the library and finished files live in named volumes, and `LOCAL_USER` lets one person use it without a sign-in proxy. Host-specific extras go in a `docker-compose.override.yml`.
 - No more built-in addresses: ComfyUI defaults to the same PC, music and sound effects are off until `MUSIC_URL` / `SFX_URL` are set, and the Kompanion links come from `KOMPANION_LINK` (hidden when empty).
 - README with screenshots, banner, licence file and this changelog; `docs/screenshots/shoot.js` retakes the screenshots from a demo library.

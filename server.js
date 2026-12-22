@@ -912,8 +912,7 @@ app.get('/api/jobs', async (req, res) => {
     await syncLibrary(req);
     const userJobs = Array.from(jobs.values())
       .filter(job => job.user === req.userId)
-      .sort((a, b) => b.created - a.created)
-      .slice(0, 50);
+      .sort((a, b) => b.created - a.created);
     
     res.json(userJobs);
   } catch (err) {
