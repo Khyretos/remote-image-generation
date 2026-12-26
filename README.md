@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/branding/banner-dark.png">
-    <img src="docs/branding/banner-light.png" alt="Kreative Studio: Type it. See it. Hear it." width="100%">
-  </picture>
+  <img src="docs/branding/banner.png" alt="Kreative Studio: Type an idea and get a picture, a video or music." width="100%">
 </p>
 
 Kreative Studio is a web studio for pictures, short videos, music and sound, made on your own graphics card.
