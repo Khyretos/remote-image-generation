@@ -1,4 +1,4 @@
-// Renders banner.html to banner.png (1983x793, same size as the Kompanion banner).
+// Renders banner.html to banner-screens.png (1983x793, same size as the Kompanion banner).
 import { chromium } from "playwright";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -8,5 +8,5 @@ const page = await browser.newPage({ viewport: { width: 1983, height: 793 } });
 await page.goto("file://" + join(here, "banner.html"));
 await page.evaluate(() => document.fonts.ready);
 await page.waitForTimeout(800);
-await page.screenshot({ path: join(here, "banner.png") });
+await page.screenshot({ path: join(here, "banner-screens.png") });
 await browser.close();
